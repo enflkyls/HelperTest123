@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
 """
-TuranOtoYardım  •  V1.1
-=======================
+TuranOtoYardım  •  V1.2.1 Alfa
+==============================
 Discord için akıllı yardımcı (Windows / Python)
 
 Modüller:
-  1) Karakter Onay  -> "yeni bir karakter başvurusu var" bildirimini bulur, tıklar,
+  1) Karakter Onay  -> Sağ alttaki "Turan Roleplay (#gelen-kayıtlar, KAYIT KANALLARI)"
+                       bildirimini bulur, tıklayıp Gelen-Kayıtlar kanalına gider,
                        başvurudaki "Karakter Adı"nı okuyup araştırır ve ekrana
                        "Onaylayabilirsiniz" / "Lütfen Reddet tuşuna basınız" yazar.
                        (Bot onay/ret tuşuna ASLA basmaz; karar sende.)
@@ -36,7 +37,9 @@ import tkinter as tk
 import tkinter.font as tkfont
 from tkinter import messagebox, ttk
 import shutil
+import subprocess
 from datetime import datetime
+from difflib import SequenceMatcher
 
 try:
     import winsound
@@ -92,9 +95,58 @@ except Exception:
 # Sürüm ve güncelleme notları
 # --------------------------------------------------------------------------
 APP_NAME = "TuranOtoYardım"
-APP_VERSION = "1.1"
+APP_VERSION = "1.2.1"
+APP_STAGE = "Alfa"
+VERSION_TEXT = f"{APP_VERSION} {APP_STAGE}"
 
 CHANGELOG = [
+    {
+        "version": "1.2.1",
+        "stage": "Alfa",
+        "title": "Gelen-Kayıtlar Sekmesi ve Booster Uyarısı",
+        "date": "13.12.2026",
+        "notes": [
+            "YENİ: Gelen-Kayıtlar sekmesi. Kendi durum kartı, Başlat / Durdur "
+            "düğmeleri, bildirim ayarları ve son analiz sonucu burada. Başlat'a "
+            "basınca bildirim gelince tıklar, kanala gider ve karakter onayını yapar.",
+            "YENİ: Türk isim uyarısı. Karakter adı Türk isim / soyisim içeriyorsa "
+            "ekrana “TÜRK İSİM — BOOSTER MI KONTROL EDİNİZ” uyarısı çıkar. Sunucuda "
+            "Türk isim sadece Booster'lara serbest olduğu için karar sende kalır.",
+            "Türk isim listesi ve uyarı düğmesi: Karakter Onay > Kurallar & Ayarlar.",
+            "Güncelleme zorunlu hale geldi: güncellemeyen kullanıcı Gelen-Kayıtlar, "
+            "Karakter Onay, Ticket ve Tarama Testi'ni kullanamaz. Güncelleyince "
+            "Gelen-Kayıtlar sekmesi açılır.",
+            "DÜZELTME: Kartların sol renkli şeridi bazı kartlarda yarım / kayık "
+            "görünüyordu; düzeltildi.",
+            "DÜZELTME: Gelen-Kayıtlar ayarları Karakter Onay'daki kurallarla "
+            "karışmasın diye kendi sekmesine taşındı.",
+            "DÜZELTME: Karakter Onay'da Türk isimler artık fark ediliyor "
+            "(ı, ğ, ş harfleri ve yaygın Türk isimleri).",
+        ],
+    },
+    {
+        "version": "1.2",
+        "stage": "Alfa",
+        "title": "Gelen-Kayıtlar Otomatik Takip",
+        "date": "13.12.2026",
+        "notes": [
+            "YENİ: Gelen-Kayıtlar takibi. “Turan Roleplay (#gelen-kayıtlar, KAYIT "
+            "KANALLARI)” bildirimi gelince bot üzerine tıklar ve direkt "
+            "Gelen-Kayıtlar kanalına gider.",
+            "Kanala gidince Karakter Onay otomatik devreye girer: karakter adını "
+            "okur, araştırır ve “Onaylayabilirsiniz” / “Reddet” sonucunu gösterir.",
+            "Bildirim yalnızca ekranın sağ-alt bölgesinde aranır; soldaki kanal "
+            "listesinde yazan “gelen-kayıtlar” yanlışlıkla bildirim sanılmaz.",
+            "OCR okuma hatalarına karşı toleranslı (bulanık) eşleştirme.",
+            "Aranacak bildirim ifadeleri ve izleme düğmesi: Karakter Onay > "
+            "Kurallar & Ayarlar.",
+            "Tarama Testi artık Gelen-Kayıtlar bildirimini de gösteriyor.",
+            "Yenilenen arayüz: canlı renkler, renkli kartlar, gradyan çizgiler ve "
+            "3 tema (Canlı / Aydınlık / Koyu). Tema: Ayarlar > Genel.",
+            "Sürüm adı V1.2 Alfa oldu.",
+            "Hata düzeltmesi: pencere küçültme hatası giderildi.",
+        ],
+    },
     {
         "version": "1.1",
         "title": "Karakter Analiz Güncellemesi",
@@ -161,6 +213,11 @@ DEFAULTS = {
     "banned_words": "admin, owner, god, killer, zeus, hitler, ninja, dragon, noob, bot, test",
     "famous_names": "kim kardashian, kylie jenner, snoop dogg, dr dre, ice cube, eminem, "
                     "drake, travis scott, kanye west, elon musk, justin bieber",
+    "channel_watch": True,
+    "turkish_check": True,
+    "turkish_names": "ahmet, mehmet, mustafa, hasan, hüseyin, ibrahim, ismail, yusuf, ömer, emre, burak, cem, efe, furkan, kaan, kerem, murat, onur, oğuz, serkan, tolga, umut, yasin, yiğit, barış, berkay, bülent, cengiz, erdem, gökhan, halil, kadir, mert, metin, osman, recep, selim, tarık, volkan, zeynep, ayşe, fatma, elif, merve, büşra, esra, emine, hatice, seda, selin, sibel, gül, derya, ebru, yılmaz, kaya, demir, şahin, çelik, yıldız, yıldırım, öztürk, aydın, özdemir, arslan, doğan, kılıç, aslan, çetin, koç, kurt, özkan, şimşek, polat, korkmaz, erdoğan, güneş, aksoy, tekin, acar, yavuz, karaca, bozkurt, öz, turan",
+    "channel_phrases": "gelen-kayıtlar, kayıt kanalları",
+    "theme": "Canlı",
     "applied_version": "1.0",
 }
 
@@ -242,46 +299,78 @@ CHAR_TARGET_PHRASE = "yeni bir karakter basvurusu var"
 TICKET_WORDS = ("ticket", "tikcet", "talep")
 MIN_WORD_CONFIDENCE = 25
 TICKET_MIN_CONFIDENCE = 35
+TOAST_X, TOAST_Y = 0.52, 0.38   # bildirimlerin arandığı sağ-alt bölge (oransal)
 GLOBAL_GAP = 4.0
 TEST_FPS = 5.0          # canlı testte hedef kare hızı
 OV_W, OV_H = 560, 320  # canlı test penceresi boyutu
-SHADOW_COL = "#05050A"
 
 pyautogui.FAILSAFE = True
 pyautogui.PAUSE = 0.15
 
 LETTERS = "A-Za-zÀ-ÖØ-öø-ÿĞğİıŞş"
-USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) TuranOtoYardim/1.1"
+USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) TuranOtoYardim/1.2.1"
 
 HEADLINES = {
     "approve": "ONAYLAYABİLİRSİNİZ",
     "reject": "LÜTFEN REDDET TUŞUNA BASINIZ",
     "check": "ELLE KONTROL EDİNİZ",
+    "turkish": "TÜRK İSİM — BOOSTER MI KONTROL EDİNİZ",
 }
 
-# Renk paleti
-BG = "#12141C"
-SIDEBAR = "#0D0F16"
-CARD = "#1A1E2A"
-CARD2 = "#232838"
-INPUT = "#0F121A"
-BORDER = "#2B3145"
-ACCENT = "#5865F2"
-ACCENT_H = "#6D79F5"
-GREEN = "#2E9F5B"
-GREEN_H = "#38B96A"
-RED = "#C23B3B"
-RED_H = "#D94C4C"
-TEXT = "#E8EBF4"
-SUBTEXT = "#C4CADB"
-MUTED = "#8D95AB"
-OK = "#7EE0A0"
-WARN = "#F2C94C"
-ERR = "#FF7B7B"
-
-LEVEL_COLORS = {"ok": OK, "warn": WARN, "err": ERR, "idle": MUTED, "info": TEXT}
-VERDICT_COLORS = {"approve": OK, "reject": ERR, "check": WARN}
+# Renk temaları
+THEMES = {
+    "Canlı": {
+        "BG": "#1A1744", "SIDEBAR": "#120F33", "CARD": "#25215C", "CARD2": "#332E70",
+        "INPUT": "#16133A", "BORDER": "#4A43A0",
+        "ACCENT": "#8B5CF6", "ACCENT_H": "#A78BFA", "ACCENT2": "#22D3EE", "ACCENT3": "#F472B6",
+        "GREEN": "#10B981", "GREEN_H": "#34D399", "RED": "#F43F5E", "RED_H": "#FB7185",
+        "TEXT": "#F5F3FF", "TEXT2": "#E0DBFF", "SUBTEXT": "#CFC9F5", "MUTED": "#A29DD8",
+        "OK": "#4ADE80", "WARN": "#FACC15", "ERR": "#FB7185",
+        "GHOST_H": "#413B8A", "DIS_BG": "#2B2760", "DIS_FG": "#6F6AA8",
+        "SHADOW_COL": "#0B0924", "LOGFG": "#D9D5FA",
+    },
+    "Aydınlık": {
+        "BG": "#EEF1FF", "SIDEBAR": "#FFFFFF", "CARD": "#FFFFFF", "CARD2": "#E6EAFE",
+        "INPUT": "#F4F6FF", "BORDER": "#CFD6F5",
+        "ACCENT": "#6366F1", "ACCENT_H": "#4F46E5", "ACCENT2": "#06B6D4", "ACCENT3": "#EC4899",
+        "GREEN": "#10B981", "GREEN_H": "#059669", "RED": "#EF4444", "RED_H": "#DC2626",
+        "TEXT": "#1E1B4B", "TEXT2": "#312E81", "SUBTEXT": "#4B5185", "MUTED": "#7C83B0",
+        "OK": "#059669", "WARN": "#B45309", "ERR": "#DC2626",
+        "GHOST_H": "#D5DBFB", "DIS_BG": "#E5E8F7", "DIS_FG": "#A5ABCB",
+        "SHADOW_COL": "#C7CEF0", "LOGFG": "#2E3366",
+    },
+    "Koyu": {
+        "BG": "#12141C", "SIDEBAR": "#0D0F16", "CARD": "#1A1E2A", "CARD2": "#232838",
+        "INPUT": "#0F121A", "BORDER": "#2B3145",
+        "ACCENT": "#5865F2", "ACCENT_H": "#6D79F5", "ACCENT2": "#38BDF8", "ACCENT3": "#F472B6",
+        "GREEN": "#2E9F5B", "GREEN_H": "#38B96A", "RED": "#C23B3B", "RED_H": "#D94C4C",
+        "TEXT": "#E8EBF4", "TEXT2": "#D6DAE5", "SUBTEXT": "#C4CADB", "MUTED": "#8D95AB",
+        "OK": "#7EE0A0", "WARN": "#F2C94C", "ERR": "#FF7B7B",
+        "GHOST_H": "#2C3348", "DIS_BG": "#2A2F3D", "DIS_FG": "#6C7388",
+        "SHADOW_COL": "#05050A", "LOGFG": "#C8D0E0",
+    },
+}
+THEME_NAMES = list(THEMES)
 POPUP_COLORS = {"approve": "#1F8A4C", "reject": "#B83232", "check": "#B98A12"}
+
+
+def apply_theme(name):
+    """Seçilen temanın renklerini modül geneline uygular (arayüz kurulmadan önce çağrılır)."""
+    theme = THEMES.get(name) or THEMES["Canlı"]
+    g = globals()
+    g.update(theme)
+    g["LEVEL_COLORS"] = {"ok": g["OK"], "warn": g["WARN"], "err": g["ERR"],
+                         "idle": g["MUTED"], "info": g["TEXT"]}
+    g["VERDICT_COLORS"] = {"approve": g["OK"], "reject": g["ERR"], "check": g["WARN"]}
+    g["PALETTE"] = {
+        "accent": (g["ACCENT"], g["ACCENT_H"]),
+        "green": (g["GREEN"], g["GREEN_H"]),
+        "red": (g["RED"], g["RED_H"]),
+        "ghost": (g["CARD2"], g["GHOST_H"]),
+    }
+
+
+apply_theme("Canlı")
 
 
 # --------------------------------------------------------------------------
@@ -370,6 +459,40 @@ def check_theme(name, cfg):
     if hits:
         reasons.append("yasaklı kelime: " + ", ".join(sorted(set(hits))))
     return (not reasons), reasons
+
+
+def check_turkish(name, cfg):
+    """İsim Türk ismi gibi mi? (Sunucuda Türk isim sadece Booster'a serbest.)
+    -> (türk_mü, nedenler)"""
+    reasons = []
+    if re.search(r"[ıİğĞşŞ]", name):
+        reasons.append("Türkçe harf var (ı / ğ / ş)")
+    known = {normalize_text(x) for x in parse_list(cfg.turkish_names)}
+    tokens = normalize_text(name).split()
+    hits = sorted({t for t in tokens if t in known})
+    if hits:
+        reasons.append("Türk isim / soyisim: " + ", ".join(hits))
+    if any(len(t) > 5 and t.endswith("oglu") for t in tokens):
+        reasons.append("Türk soyadı eki (-oğlu)")
+    return bool(reasons), reasons
+
+
+def fuzzy_contains(text, phrase, threshold=0.84, fuzzy=True):
+    """phrase, text içinde geçiyor mu? OCR hatalarına karşı küçük sapmalara izin verir."""
+    if not phrase:
+        return False
+    if phrase in text:
+        return True
+    if not fuzzy:
+        return False
+    n = len(phrase)
+    if len(text) < n - 2:
+        return False
+    for size in (n - 1, n, n + 1):
+        for i in range(0, max(0, len(text) - size) + 1):
+            if SequenceMatcher(None, text[i:i + size], phrase).ratio() >= threshold:
+                return True
+    return False
 
 
 def parse_version(value):
@@ -477,9 +600,19 @@ def build_verdict(name, age, info, cfg):
     else:
         lines.append("Tema (Los Angeles): uygun değil — " + "; ".join(theme_reasons))
 
+    turkish, tr_reasons = (check_turkish(name, cfg) if cfg.turkish_check
+                           else (False, []))
+    if turkish:
+        lines.append("⚠ Türk isim olabilir — " + "; ".join(tr_reasons))
+        lines.append("Türk isim sadece Booster'lara serbest: Booster mı diye bakın.")
+
     reject = famous or (not theme_ok) or (followers is not None and followers >= limit)
+    headline_key = None
     if reject:
         verdict = "reject"
+    elif turkish:
+        verdict = "check"
+        headline_key = "turkish"
     elif web and ((not follower_ok) or (bool(wiki) and followers is None)):
         verdict = "check"
     else:
@@ -487,7 +620,7 @@ def build_verdict(name, age, info, cfg):
 
     return {
         "verdict": verdict,
-        "headline": HEADLINES[verdict],
+        "headline": HEADLINES[headline_key or verdict],
         "name": name,
         "age": age,
         "followers": followers,
@@ -672,7 +805,13 @@ class CharacterEngine(Engine):
             processed, lang=self.app.ocr_lang, config="--oem 3 --psm 11",
             output_type=pytesseract.Output.DICT
         )
-        match = self.find_target(data)
+        match, source = None, ""
+        if cfg.channel_watch:
+            match = self.find_channel(shot, data)
+            source = "Gelen-Kayıtlar bildirimi"
+        if not match:
+            match = self.find_target(data)
+            source = "Karakter başvurusu bildirimi"
         if not match:
             self.handled = False
             return
@@ -682,8 +821,8 @@ class CharacterEngine(Engine):
         x, y, _text = match
         if not cfg.char_click:
             self.handled = True
-            self.status("Bildirim algılandı (tıklama kapalı)", "warn")
-            self.detected("Bildirim algılandı (otomatik tıklama kapalı).")
+            self.status(f"{source} algılandı (tıklama kapalı)", "warn")
+            self.detected(f"{source} algılandı (otomatik tıklama kapalı).")
             return
 
         if time.time() - self.last_click < cfg.char_cooldown:
@@ -691,14 +830,14 @@ class CharacterEngine(Engine):
         if self.app.gate.click(x, y):
             self.last_click = time.time()
             self.handled = True
-            self.status("Bildirim algılandı — tıklama yapıldı", "ok")
-            self.detected("Bildirim algılandı ve mesajın üzerine tıklandı.")
+            self.status(f"{source} algılandı — tıklama yapıldı", "ok")
+            self.detected(f"{source} algılandı; tıklanıp kanala gidildi.")
             if cfg.analysis_enabled:
-                self.analyze_after_click(stop_event)
+                self.analyze_after_click(stop_event, source)
 
-    def analyze_after_click(self, stop_event):
+    def analyze_after_click(self, stop_event, source="bildirim"):
         cfg = self.app.cfg
-        self.status("Başvuru okunuyor...", "warn")
+        self.status("Kanal açılıyor — başvuru okunuyor...", "warn")
         if stop_event.wait(cfg.analysis_delay):
             return
         found = self.read_application()
@@ -756,7 +895,9 @@ class CharacterEngine(Engine):
         )
         return parse_application_text(text)
 
-    def find_target(self, data):
+    @staticmethod
+    def _group_lines(data):
+        """OCR sonucunu satırlara böler (düşük güvenli kelimeler atılır)."""
         lines = {}
         for i in range(len(data.get("text", []))):
             word = (data["text"][i] or "").strip()
@@ -776,20 +917,60 @@ class CharacterEngine(Engine):
                 "width": int(data["width"][i]),
                 "height": int(data["height"][i]),
             })
-
         for words in lines.values():
             words.sort(key=lambda item: item["left"])
+        return list(lines.values())
+
+    def find_phrase(self, data, phrases, min_x=0, min_y=0, scale=1.0,
+                    ox=0, oy=0, fuzzy=False):
+        """phrases'ten birini içeren satırı bulur -> (x, y, satır_metni) ekran koordinatı."""
+        for words in self._group_lines(data):
             line_text = " ".join(item["text"] for item in words)
-            if CHAR_TARGET_PHRASE in normalize_text(line_text):
-                left = min(w["left"] for w in words)
-                top = min(w["top"] for w in words)
-                right = max(w["left"] + w["width"] for w in words)
-                bottom = max(w["top"] + w["height"] for w in words)
-                cx, cy = (left + right) // 2, (top + bottom) // 2
-                if self.app.in_own_window(cx, cy):
-                    continue
-                return cx, cy, line_text
+            norm = normalize_text(line_text)
+            if not any(fuzzy_contains(norm, ph, fuzzy=fuzzy) for ph in phrases):
+                continue
+            left = min(w["left"] for w in words)
+            top = min(w["top"] for w in words)
+            right = max(w["left"] + w["width"] for w in words)
+            bottom = max(w["top"] + w["height"] for w in words)
+            cx = ox + int(((left + right) / 2) / scale)
+            cy = oy + int(((top + bottom) / 2) / scale)
+            if cx < min_x or cy < min_y:
+                continue
+            if self.app.in_own_window(cx, cy):
+                continue
+            return cx, cy, line_text
         return None
+
+    def find_target(self, data):
+        return self.find_phrase(data, [CHAR_TARGET_PHRASE])
+
+    def channel_phrases(self):
+        found = (normalize_text(x) for x in parse_list(self.app.cfg.channel_phrases))
+        return [p for p in found if p]
+
+    def find_channel(self, shot, data):
+        """Sağ-alttaki 'gelen-kayıtlar' bildirimini arar (kanal listesiyle karışmasın diye
+        yalnızca ekranın sağ-alt bölgesine bakar)."""
+        phrases = self.channel_phrases()
+        if not phrases:
+            return None
+        sw, sh = shot.size
+        min_x, min_y = int(sw * TOAST_X), int(sh * TOAST_Y)
+        hit = self.find_phrase(data, phrases, min_x, min_y, fuzzy=True)
+        if hit:
+            return hit
+        # İkinci deneme: bölgeyi 2 kat büyütüp tekrar oku (küçük bildirim yazısı için)
+        crop = ImageOps.grayscale(shot.crop((min_x, min_y, sw, sh)))
+        resample = getattr(Image, "Resampling", Image).LANCZOS
+        crop = crop.resize((crop.width * 2, crop.height * 2), resample)
+        crop = ImageEnhance.Contrast(crop).enhance(1.6)
+        data2 = pytesseract.image_to_data(
+            crop, lang=self.app.ocr_lang, config="--oem 3 --psm 11",
+            output_type=pytesseract.Output.DICT
+        )
+        return self.find_phrase(data2, phrases, min_x, min_y, scale=2.0,
+                                ox=min_x, oy=min_y, fuzzy=True)
 
 
 class TicketEngine(Engine):
@@ -902,19 +1083,11 @@ class TicketEngine(Engine):
 # --------------------------------------------------------------------------
 # Arayüz yardımcıları
 # --------------------------------------------------------------------------
-def mk_label(parent, text="", size=10, bold=False, fg=TEXT, bg=None, **kw):
+def mk_label(parent, text="", size=10, bold=False, fg=None, bg=None, **kw):
     return tk.Label(
-        parent, text=text, bg=bg or parent.cget("bg"), fg=fg,
+        parent, text=text, bg=bg or parent.cget("bg"), fg=fg or TEXT,
         font=("Segoe UI", size, "bold" if bold else "normal"), **kw
     )
-
-
-PALETTE = {
-    "accent": (ACCENT, ACCENT_H),
-    "green": (GREEN, GREEN_H),
-    "red": (RED, RED_H),
-    "ghost": (CARD2, "#2C3348"),
-}
 
 
 def _rr(x1, y1, x2, y2, r):
@@ -938,6 +1111,39 @@ def _play_beep():
         pass
 
 
+def _hex_rgb(value):
+    value = value.lstrip("#")
+    return tuple(int(value[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def _mix(c1, c2, t):
+    a, b = _hex_rgb(c1), _hex_rgb(c2)
+    return "#%02x%02x%02x" % tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
+
+
+class GradientBar(tk.Canvas):
+    """Birden fazla rengi yumuşak geçişle gösteren ince renkli çubuk."""
+
+    def __init__(self, parent, colors, height=5):
+        super().__init__(parent, height=height, bg=parent.cget("bg"),
+                         highlightthickness=0, bd=0)
+        self._colors = list(colors)
+        self._h = height
+        self.bind("<Configure>", lambda _e: self._draw())
+
+    def _draw(self):
+        self.delete("all")
+        w = max(self.winfo_width(), 4)
+        n = len(self._colors) - 1
+        steps = min(w, 120)
+        for i in range(steps):
+            t = i / max(1, steps - 1)
+            seg = min(int(t * n), n - 1)
+            col = _mix(self._colors[seg], self._colors[seg + 1], t * n - seg)
+            x0, x1 = int(w * i / steps), int(w * (i + 1) / steps) + 1
+            self.create_rectangle(x0, 0, x1, self._h, fill=col, outline="")
+
+
 class RoundedButton(tk.Canvas):
     """Yuvarlak köşeli buton. Hover'da gövde yükselir ve altında gölge çıkar."""
 
@@ -947,6 +1153,7 @@ class RoundedButton(tk.Canvas):
         self._text = text
         self._cmd = command
         self._base, self._hover_col = base, hover
+        self._ghost = (color == "ghost")
         self._enabled = True
         self._hovered = False
         self._radius = 10
@@ -975,10 +1182,10 @@ class RoundedButton(tk.Canvas):
         self.delete("all")
         w, h, r = self._bw, self._bh, self._radius
         if not self._enabled:
-            fill, fg = "#2A2F3D", "#6C7388"
+            fill, fg = DIS_BG, DIS_FG
         else:
             fill = self._hover_col if self._hovered else self._base
-            fg = "white"
+            fg = TEXT if self._ghost else "white"
         if self._enabled and self._hovered:
             self.create_polygon(_rr(3, 4, w - 3, h - 1, r), smooth=True,
                                 fill=SHADOW_COL, outline=SHADOW_COL)
@@ -1011,22 +1218,30 @@ def mk_button(parent, text, command, color="accent", size=10, padx=18, pady=10):
 def mk_entry(parent, variable, width=10):
     return tk.Entry(
         parent, textvariable=variable, width=width, bg=INPUT, fg=TEXT,
-        insertbackground="white", relief="flat", font=("Segoe UI", 10),
+        insertbackground=TEXT, relief="flat", font=("Segoe UI", 10),
         highlightthickness=1, highlightbackground=BORDER, highlightcolor=ACCENT
     )
 
 
 def mk_card(parent, padx=18, pady=16, accent=None):
-    card = tk.Frame(parent, bg=CARD, padx=padx + (3 if accent else 0), pady=pady)
-    if accent:
-        tk.Frame(card, bg=accent, width=3).place(x=0, y=0, relheight=1)
-    return card
+    """Kart. Renkli şerit, kartın içinde ayrı bir sütun olarak durur (kaymaz)."""
+    if not accent:
+        return tk.Frame(parent, bg=CARD, padx=padx, pady=pady)
+    outer = tk.Frame(parent, bg=CARD)
+    tk.Frame(outer, bg=accent, width=4).pack(side="left", fill="y")
+    inner = tk.Frame(outer, bg=CARD, padx=padx, pady=pady)
+    inner.pack(side="left", fill="both", expand=True)
+    # pack/grid/place çağrıları dıştaki çerçeveye gitsin
+    for name in ("pack", "pack_configure", "grid", "grid_configure", "place",
+                 "place_configure", "pack_forget", "grid_forget", "place_forget"):
+        setattr(inner, name, getattr(outer, name))
+    return inner
 
 
 def mk_check(parent, text, variable):
     return tk.Checkbutton(
-        parent, text=text, variable=variable, bg=CARD, fg="#D6DAE5",
-        activebackground=CARD, activeforeground="white", selectcolor=INPUT,
+        parent, text=text, variable=variable, bg=CARD, fg=TEXT2,
+        activebackground=CARD, activeforeground=TEXT, selectcolor=INPUT,
         font=("Segoe UI", 10), highlightthickness=0, bd=0, anchor="w"
     )
 
@@ -1037,11 +1252,16 @@ def auto_wrap(label, container, pad=0):
     container.bind("<Configure>", _on, add="+")
 
 
+LOCKED_PAGES = ("gelen", "char", "ticket", "test")
+
+
 UPDATE_STAGES = [
     (0, "Güncelleme paketi hazırlanıyor…"),
     (20, "Dosyalar doğrulanıyor…"),
-    (45, "Karakter analiz modülü kuruluyor…"),
+    (45, "Gelen-Kayıtlar izleme modülü kuruluyor…"),
+    (58, "Gelen-Kayıtlar sekmesi hazırlanıyor…"),
     (70, "Ayarlar yeni sürüme aktarılıyor…"),
+    (82, "Türk isim / Booster uyarısı kuruluyor…"),
     (90, "Son kontroller yapılıyor…"),
 ]
 
@@ -1120,7 +1340,7 @@ class App:
         self._progress(80, "Kısayollar kuruluyor…")
         self.setup_hotkeys()
         self._progress(92, "Son kontroller yapılıyor…")
-        self.log(f"{APP_NAME} V{APP_VERSION} açıldı. Hazır.")
+        self.log(f"{APP_NAME} V{VERSION_TEXT} açıldı. Hazır.")
         if load_state == "ok":
             self.log("Kayıtlı ayarlar yüklendi.")
         elif load_state.startswith("error"):
@@ -1157,14 +1377,14 @@ class App:
         cur = getattr(self.cfg, attr)
         var = self.new_var("str", str(int(cur) if as_int else cur))
         self.bind_number(var, attr, lo, hi)
-        mk_label(parent, label, 10, False, "#D6DAE5").grid(
+        mk_label(parent, label, 10, False, TEXT2).grid(
             row=row, column=0, sticky="w", pady=6, padx=(0, 16))
         mk_entry(parent, var, width).grid(row=row, column=1, sticky="w")
 
     def text_row(self, parent, row, label, attr, width=44):
         var = self.new_var("str", getattr(self.cfg, attr))
         var.trace_add("write", lambda *_: setattr(self.cfg, attr, var.get()))
-        mk_label(parent, label, 10, False, "#D6DAE5").grid(
+        mk_label(parent, label, 10, False, TEXT2).grid(
             row=row, column=0, sticky="w", pady=6, padx=(0, 16))
         mk_entry(parent, var, width).grid(row=row, column=1, sticky="we")
 
@@ -1177,9 +1397,9 @@ class App:
     # ------------------------- arayüz kurulumu ---------------------------
     def build_ui(self):
         root = self.root
-        root.title(f"{APP_NAME}_V{APP_VERSION}")
-        root.geometry("1080x760")
-        root.minsize(980, 700)
+        root.title(f"{APP_NAME}_V{VERSION_TEXT}")
+        root.geometry("1140x860")
+        root.minsize(1020, 760)
         root.configure(bg=BG)
         style = ttk.Style()
         style.theme_use("clam")
@@ -1196,18 +1416,20 @@ class App:
         logo.pack(fill="x")
         mk_label(logo, "TURAN", 22, True, TEXT).pack(anchor="w")
         mk_label(logo, "OtoYardım", 15, True, ACCENT_H).pack(anchor="w")
+        mk_label(logo, f"V{VERSION_TEXT}", 9, True, ACCENT2).pack(anchor="w", pady=(2, 0))
         self.glow = tk.Canvas(logo, height=3, bg=SIDEBAR, highlightthickness=0, bd=0)
         self.glow.pack(fill="x", pady=(12, 0))
         self.glow_rect = self.glow.create_rectangle(0, 0, 0, 0, fill=ACCENT, outline="")
 
         nav_items = [
-            ("home", "Ana Sayfa"),
-            ("char", "Karakter Onay"),
-            ("ticket", "Ticket Yanıt"),
-            ("test", "Tarama Testi"),
-            ("notes", "Yenilikler"),
-            ("settings", "Ayarlar"),
-            ("logs", "Kayıtlar"),
+            ("home", "⌂  Ana Sayfa"),
+            ("gelen", "▣  Gelen-Kayıtlar"),
+            ("char", "☑  Karakter Onay"),
+            ("ticket", "✉  Ticket Yanıt"),
+            ("test", "◎  Tarama Testi"),
+            ("notes", "★  Yenilikler"),
+            ("settings", "⚙  Ayarlar"),
+            ("logs", "≡  Kayıtlar"),
         ]
         for key, text in nav_items:
             b = tk.Button(
@@ -1215,9 +1437,8 @@ class App:
                 activebackground=CARD2, activeforeground=TEXT, relief="flat",
                 bd=0, font=("Segoe UI", 11, "bold"), padx=14, pady=11,
                 cursor="hand2", highlightthickness=0,
-                command=lambda k=key: self.show_page(k)
+                command=lambda k=key: self.nav_click(k)
             )
-            b.pack(fill="x", padx=10, pady=2)
             self.nav_buttons[key] = b
             b.bind("<Enter>", lambda e, k=key: self.nav_hover(k, True))
             b.bind("<Leave>", lambda e, k=key: self.nav_hover(k, False))
@@ -1238,18 +1459,20 @@ class App:
                   size=9, pady=8).pack(fill="x", pady=(0, 8))
         mk_button(bottom, "TÜMÜNÜ DURDUR (F7)", self.stop_all, "red",
                   size=9, pady=9).pack(fill="x")
-        mk_label(bottom, f"{APP_NAME}  •  V{APP_VERSION}", 8, False, MUTED
+        mk_label(bottom, f"{APP_NAME}  •  V{VERSION_TEXT}", 8, False, MUTED
                  ).pack(anchor="w", pady=(10, 0))
 
         self.content = tk.Frame(root, bg=BG)
         self.content.pack(side="left", fill="both", expand=True)
 
-        for key in ("home", "char", "ticket", "test", "notes", "settings", "logs", "update"):
+        for key in ("home", "gelen", "char", "ticket", "test", "notes", "settings",
+                    "logs", "update"):
             self.pages[key] = tk.Frame(self.content, bg=BG, padx=30, pady=24)
 
         # Kayıt alanı diğer sayfalardan önce var olmalı (log çağrıları için)
         self.build_logs(self.pages["logs"])
         self.build_home(self.pages["home"])
+        self.build_gelen(self.pages["gelen"])
         self.build_char(self.pages["char"])
         self.build_ticket(self.pages["ticket"])
         self.build_test(self.pages["test"])
@@ -1260,7 +1483,39 @@ class App:
         self.show_page("home")
         self.refresh_states()
 
+    # ------------------------- güncelleme kilidi -------------------------
+    def is_updated(self):
+        return self.cfg.applied_version == APP_VERSION
+
+    def require_update(self, silent=False):
+        """Güncellenmemişse uygulamayı kullandırmaz."""
+        if self.is_updated():
+            return True
+        if not silent:
+            messagebox.showwarning(
+                "Güncelleme gerekli",
+                f"Uygulamayı kullanmak için önce V{VERSION_TEXT} sürümüne güncellemelisin.\n\n"
+                "Ana Sayfa'daki “UYGULAMAYI GÜNCELLE” butonuna bas.")
+        self.show_page("home")
+        return False
+
+    def nav_click(self, key):
+        if key in LOCKED_PAGES and not self.require_update():
+            return
+        self.show_page(key)
+
+    def refresh_nav(self):
+        """Yan menüyü yeniler. Gelen-Kayıtlar sekmesi sadece güncelleyince görünür."""
+        for key, btn in self.nav_buttons.items():
+            btn.pack_forget()
+        for key, btn in self.nav_buttons.items():
+            if key == "gelen" and not self.is_updated():
+                continue
+            btn.pack(fill="x", padx=10, pady=2)
+
     def show_page(self, name):
+        if name in LOCKED_PAGES and not self.is_updated():
+            name = "home"
         for key, btn in self.nav_buttons.items():
             if key == name:
                 btn.configure(bg=ACCENT, fg="white")
@@ -1307,8 +1562,9 @@ class App:
 
     # ----------------------------- Ana Sayfa -----------------------------
     def build_home(self, p):
-        hero = mk_card(p, 22, 18, accent=ACCENT)
+        hero = mk_card(p, 22, 22)
         hero.pack(fill="x")
+        GradientBar(hero, [ACCENT, ACCENT2, ACCENT3], 6).place(x=0, y=0, relwidth=1)
         left = tk.Frame(hero, bg=CARD)
         left.pack(side="left", fill="x", expand=True)
         mk_label(left, "TuranOtoYardım", 26, True, TEXT).pack(anchor="w")
@@ -1317,7 +1573,7 @@ class App:
 
         right = tk.Frame(hero, bg=CARD)
         right.pack(side="right")
-        mk_label(right, f"V{APP_VERSION}", 12, True, ACCENT_H).pack(anchor="e")
+        mk_label(right, f"V{VERSION_TEXT}", 12, True, ACCENT_H).pack(anchor="e")
         self.upd_label = mk_label(right, "", 9, True, MUTED)
         self.upd_label.pack(anchor="e", pady=(2, 0))
         slot = tk.Frame(right, bg=CARD)
@@ -1335,36 +1591,45 @@ class App:
                  ).pack(anchor="w")
         txt = mk_label(
             intro,
-            "TuranOtoYardım ekranını senin yerine izler: gelen karakter başvurusunu "
-            "ve ticket bildirimlerini fark edip üzerine tıklar, ticket'ta hazır "
-            "yanıtını gönderir. Yeni sürümle karakter adını okuyup kendisi araştırır; "
-            "sana sadece \"Onaylayabilirsiniz\" ya da \"Reddet\" önerisini gösterir. "
+            "TuranOtoYardım ekranını senin yerine izler: Gelen-Kayıtlar bildirimi "
+            "gelince üzerine tıklayıp kanala gider, karakter adını okuyup kendisi "
+            "araştırır; ticket bildiriminde hazır yanıtını gönderir. Sana sadece "
+            "\"Onaylayabilirsiniz\" ya da \"Reddet\" önerisini gösterir. "
             "Karar her zaman sende kalır.",
             10, False, SUBTEXT, justify="left")
         txt.pack(anchor="w", pady=(8, 0), fill="x")
         auto_wrap(txt, intro, 40)
+        self.lock_note = mk_label(
+            intro, "⚠  Uygulama kilitli: önce sağ üstteki “UYGULAMAYI GÜNCELLE” "
+                   "butonuna bas. Güncellemeden Gelen-Kayıtlar, Karakter Onay, Ticket "
+                   "ve Tarama Testi kullanılamaz.", 10, True, WARN, justify="left")
+        auto_wrap(self.lock_note, intro, 40)
 
         feats = tk.Frame(p, bg=BG)
         feats.pack(fill="x", pady=(0, 12))
         features = [
+            ("Gelen-Kayıtlar Takibi",
+             "Sağ alttaki bildirim gelince tıklar ve direkt kanala gider.", ACCENT),
             ("Karakter Analizi",
-             "Başvurudaki karakter adını okur, takipçi ve Los Angeles teması "
-             "kontrolü yapar."),
+             "Karakter adını okur, takipçi ve Los Angeles teması kontrolü yapar; Türk isimse "
+             "Booster uyarısı verir.",
+             ACCENT2),
             ("Ticket Yanıtı",
-             "Sağ alttaki ticket bildirimini bulur, tıklar ve hazır yanıtı gönderir."),
+             "Ticket bildirimini bulur, tıklar ve hazır yanıtı gönderir.", ACCENT3),
             ("Güvenli Kontrol",
-             "F6 başlat/durdur, F7 acil durdur. Fareyi sol üst köşeye götürmek "
-             "de her şeyi durdurur."),
+             "F6 başlat/durdur, F7 acil durdur. Fareyi sol üst köşeye götürmek de "
+             "her şeyi durdurur.", GREEN),
         ]
-        for i, (title, desc) in enumerate(features):
+        last = len(features) - 1
+        for i, (title, desc, color) in enumerate(features):
             feats.grid_columnconfigure(i, weight=1, uniform="feat")
-            c = mk_card(feats, 16, 14, accent=ACCENT)
+            c = mk_card(feats, 14, 14, accent=color)
             c.grid(row=0, column=i, sticky="nsew",
-                   padx=(0 if i == 0 else 6, 0 if i == 2 else 6))
+                   padx=(0 if i == 0 else 5, 0 if i == last else 5))
             mk_label(c, title, 11, True, ACCENT_H).pack(anchor="w")
             d = mk_label(c, desc, 9, False, SUBTEXT, justify="left")
             d.pack(anchor="w", pady=(6, 0), fill="x")
-            auto_wrap(d, c, 40)
+            auto_wrap(d, c, 36)
 
         actions = tk.Frame(p, bg=BG)
         actions.pack(fill="x", pady=(0, 12))
@@ -1441,11 +1706,53 @@ class App:
         self.stop_btns[key].append(stop)
 
     # ---------------------------- Karakter Onay --------------------------
+    def build_gelen(self, p):
+        self.module_title(
+            p, "Gelen-Kayıtlar",
+            "Sağ alttaki Gelen-Kayıtlar bildirimi gelince otomatik tıklar, kanala gider "
+            "ve karakter onay analizini yapar. Başlat'a basman yeterli.")
+        self.module_status_card(p, "char")
+
+        card = mk_card(p, 20, 14, accent=ACCENT2)
+        card.pack(fill="x", pady=(0, 10))
+        card.grid_columnconfigure(1, weight=1)
+        mk_label(card, "BİLDİRİM İZLEME", 9, True, MUTED).grid(
+            row=0, column=0, columnspan=2, sticky="w", pady=(0, 4))
+        self.check_row(card, 1, "Gelen-Kayıtlar bildirimini izle (gelince tıkla, kanala git)",
+                       "channel_watch")
+        self.text_row(card, 2, "Bildirimde aranacak ifadeler (virgülle)", "channel_phrases")
+        note = mk_label(
+            card, "Bildirim yalnızca ekranın sağ-alt bölgesinde aranır; soldaki kanal "
+                  "listesindeki yazı bildirim sanılmaz. Okuma süresi ve analiz kuralları: "
+                  "Karakter Onay > Kurallar & Ayarlar.",
+            9, False, MUTED, justify="left")
+        note.grid(row=3, column=0, columnspan=2, sticky="we", pady=(8, 0))
+        auto_wrap(note, card, 44)
+
+        last = mk_card(p, 20, 14, accent=ACCENT3)
+        last.pack(fill="x")
+        mk_label(last, "SON KARAKTER ANALİZİ", 9, True, MUTED).pack(anchor="w")
+        self.gelen_last_label = mk_label(last, "", 13, True, MUTED,
+                                         textvariable=self.home_last_var,
+                                         anchor="w", justify="left")
+        self.gelen_last_label.pack(anchor="w", fill="x", pady=(6, 10))
+        row = tk.Frame(last, bg=CARD)
+        row.pack(anchor="w")
+        mk_button(row, "Ayrıntılı sonuç", lambda: self.nav_click("char"), "ghost", 10,
+                  pady=7).pack(side="left")
+        mk_button(row, "Kuralları düzenle", self._open_char_rules, "ghost", 10,
+                  pady=7).pack(side="left", padx=(8, 0))
+
+    def _open_char_rules(self):
+        if self.require_update():
+            self.show_page("char")
+            self.show_char_tab("rules")
+
     def build_char(self, p):
         self.module_title(
             p, "Karakter Onay",
-            "Başvuru bildirimini bulur, tıklar, karakter adını okuyup araştırır ve "
-            "sana öneriyi gösterir. Onay/ret tuşuna asla basmaz.")
+            "Gelen-Kayıtlar bildirimini bulur, tıklayıp kanala gider, karakter adını "
+            "okuyup araştırır ve sana öneriyi gösterir. Onay/ret tuşuna asla basmaz.")
 
         tabs = tk.Frame(p, bg=BG)
         tabs.pack(fill="x", pady=(12, 0))
@@ -1475,7 +1782,7 @@ class App:
                 b.configure(bg=ACCENT, fg="white", activebackground=ACCENT_H,
                             activeforeground="white")
             else:
-                b.configure(bg=CARD2, fg=MUTED, activebackground="#2C3348",
+                b.configure(bg=CARD2, fg=MUTED, activebackground=GHOST_H,
                             activeforeground=TEXT)
 
     def build_char_main(self, parent):
@@ -1507,6 +1814,7 @@ class App:
     def build_char_rules(self, parent):
         scan = mk_card(parent, 20, 14, accent=ACCENT)
         scan.pack(fill="x", pady=(14, 10))
+        scan.grid_columnconfigure(1, weight=1)
         mk_label(scan, "TARAMA", 9, True, MUTED).grid(
             row=0, column=0, columnspan=2, sticky="w", pady=(0, 4))
         self.num_row(scan, 1, "Kontrol aralığı (sn)  [0.8 – 60]", "char_interval", 0.8, 60)
@@ -1532,6 +1840,9 @@ class App:
         self.check_row(rules, 6, "İsimde rakam olmamalı", "theme_no_digits")
         self.text_row(rules, 7, "Yasaklı kelimeler (virgülle)", "banned_words")
         self.text_row(rules, 8, "Ünlü isim listesi (virgülle)", "famous_names")
+        self.check_row(rules, 9, "Türk isim bulunursa uyar: “Booster mı?” "
+                                 "(Türk isim sadece Booster'a serbest)", "turkish_check")
+        self.text_row(rules, 10, "Türk isim / soyisim listesi (virgülle)", "turkish_names")
 
     # ----------------------------- Ticket Yanıt --------------------------
     def build_ticket(self, p):
@@ -1554,7 +1865,7 @@ class App:
             if text:
                 self.cfg.reply_text = text
         v_reply.trace_add("write", reply_cb)
-        mk_label(card, "Gönderilecek yanıt", 10, False, "#D6DAE5").grid(
+        mk_label(card, "Gönderilecek yanıt", 10, False, TEXT2).grid(
             row=1, column=0, sticky="w", pady=6, padx=(0, 16))
         mk_entry(card, v_reply, 26).grid(row=1, column=1, sticky="w")
 
@@ -1773,10 +2084,17 @@ class App:
             if cx >= rl and cy >= rt and _is_ticket_text(text, conf):
                 ticket.append(text)
 
-        char = self.engines["char"].find_target(data)
+        eng = self.engines["char"]
+        char = eng.find_target(data)
+        chan = None
+        phrases = eng.channel_phrases()
+        if self.cfg.channel_watch and phrases:
+            chan = eng.find_phrase(data, phrases, min_x=rl, min_y=rt,
+                                   ox=origin[0], oy=origin[1], fuzzy=True)
         return {
             "crop": crop, "words": words, "ticket": ticket,
             "char": char[2] if char else None,
+            "channel": chan[2] if chan else None,
             "cap_ms": (t1 - t0) * 1000, "ocr_ms": (t2 - t1) * 1000,
             "ts": t2, "ok": True,
         }
@@ -1843,10 +2161,12 @@ class App:
         if self._ov is not None:
             self._ov_info.configure(text=info, fg=MUTED)
             self.draw_frame(self._ov_canvas, frame, OV_W, OV_H)
-            if frame["ticket"] or frame["char"]:
+            if frame["ticket"] or frame["char"] or frame.get("channel"):
                 parts = []
                 if frame["ticket"]:
                     parts.append("TİCKET: " + ", ".join(frame["ticket"][:3]))
+                if frame.get("channel"):
+                    parts.append("GELEN-KAYITLAR BİLDİRİMİ")
                 if frame["char"]:
                     parts.append("KARAKTER BAŞVURUSU")
                 self._ov_badge.configure(text="✓ " + "  •  ".join(parts), fg=OK)
@@ -1854,6 +2174,8 @@ class App:
                 self._ov_badge.configure(text="Aranıyor…", fg=MUTED)
 
     def test_single(self):
+        if not self.require_update():
+            return
         if not self.ensure_tesseract():
             return
         self.test_info_var.set("3 saniye sonra taranacak; pencere küçülüyor…")
@@ -1896,6 +2218,8 @@ class App:
         self._ov = win
 
     def test_live_start(self):
+        if not self.require_update():
+            return
         if self._live_running:
             return
         if not self.ensure_tesseract():
@@ -1994,7 +2318,8 @@ class App:
         widget.configure(state="normal")
         widget.delete("1.0", "end")
         for e in entries:
-            widget.insert("end", f"V{e['version']}  —  {e['title']}\n", "h1")
+            ver = e["version"] + (f" {e['stage']}" if e.get("stage") else "")
+            widget.insert("end", f"V{ver}  —  {e['title']}\n", "h1")
             widget.insert("end", f"{e['date']}\n", "date")
             for note in e["notes"]:
                 widget.insert("end", f"•  {note}\n", "li")
@@ -2030,12 +2355,17 @@ class App:
     def refresh_update_banner(self):
         self.upd_button.pack_forget()
         self.notes_button.pack_forget()
+        self.refresh_nav()
+        if self.is_updated():
+            self.lock_note.pack_forget()
+        else:
+            self.lock_note.pack(anchor="w", fill="x", pady=(10, 0))
         if self.remote_update:
             self.upd_label.configure(
                 text=f"Yeni sürüm hazır: V{self.remote_update['version']}", fg=WARN)
             self.upd_button.pack()
         elif self.cfg.applied_version != APP_VERSION:
-            self.upd_label.configure(text=f"Yeni güncelleme hazır: V{APP_VERSION}", fg=WARN)
+            self.upd_label.configure(text=f"Güncelleme gerekli: V{VERSION_TEXT}", fg=WARN)
             self.upd_button.pack()
         else:
             self.upd_label.configure(text="✔  Uygulama güncel", fg=OK)
@@ -2084,7 +2414,7 @@ class App:
         self.upd_progress = 0.0
         self.upd_done_frame.pack_forget()
         self.upd_progress_frame.pack(fill="x")
-        self.upd_title.set(f"V{APP_VERSION} güncelleniyor…")
+        self.upd_title.set(f"V{VERSION_TEXT} güncelleniyor…")
         self.upd_percent.set("%0")
         self.show_page("update")
         self.root.after(80, self.tick_update)
@@ -2117,10 +2447,10 @@ class App:
         self.fill_notes(self.upd_notes, CHANGELOG[:1])
         self.upd_progress_frame.pack_forget()
         self.upd_done_frame.pack(fill="both", expand=True)
-        self.upd_title.set(f"Güncelleme tamamlandı  ✔  V{APP_VERSION}")
+        self.upd_title.set(f"Güncelleme tamamlandı  ✔  V{VERSION_TEXT}")
         self.updating = False
         self.refresh_update_banner()
-        self.log(f"Uygulama V{APP_VERSION} sürümüne güncellendi.")
+        self.log(f"Uygulama V{VERSION_TEXT} sürümüne güncellendi.")
 
     # ------------------------------ Ayarlar ------------------------------
     def build_settings(self, p):
@@ -2164,10 +2494,19 @@ class App:
         v_tray.trace_add("write", on_tray)
         mk_check(card2, "Pencere küçülünce sistem tepsisine gönder (pystray gerekli)",
                  v_tray).pack(anchor="w", pady=(6, 0))
-        self.hotkey_label = mk_label(card2, "", 10, False, "#D6DAE5", justify="left")
+        trow = tk.Frame(card2, bg=CARD)
+        trow.pack(anchor="w", pady=(12, 0))
+        mk_label(trow, "Tema", 10, False, TEXT2).pack(side="left", padx=(0, 12))
+        v_theme = self.new_var("str", self.cfg.theme if self.cfg.theme in THEMES else "Canlı")
+        v_theme.trace_add("write", lambda *_: setattr(self.cfg, "theme", v_theme.get()))
+        ttk.Combobox(trow, textvariable=v_theme, values=THEME_NAMES, state="readonly",
+                     width=14).pack(side="left")
+        mk_button(trow, "Uygula (yeniden başlat)", self.restart_app, "ghost", 9,
+                  pady=5).pack(side="left", padx=(10, 0))
+        self.hotkey_label = mk_label(card2, "", 10, False, TEXT2, justify="left")
         self.hotkey_label.pack(anchor="w", pady=(10, 0))
         mk_label(card2, "Acil durdurma: fareyi ekranın sol üst köşesine götür.",
-                 10, False, "#D6DAE5").pack(anchor="w", pady=(6, 0))
+                 10, False, TEXT2).pack(anchor="w", pady=(6, 0))
 
         card_u = mk_card(p, 20, 14, accent=ACCENT)
         card_u.pack(fill="x", pady=(0, 10))
@@ -2203,7 +2542,7 @@ class App:
     def sound_row(self, parent, row, label, attr):
         var = self.new_var("str", getattr(self.cfg, attr))
         var.trace_add("write", lambda *_: setattr(self.cfg, attr, var.get()))
-        mk_label(parent, label, 10, False, "#D6DAE5").grid(
+        mk_label(parent, label, 10, False, TEXT2).grid(
             row=row, column=0, sticky="w", pady=6, padx=(0, 16))
         ttk.Combobox(parent, textvariable=var, values=list(SOUND_PRESETS),
                      state="readonly", width=18).grid(row=row, column=1, sticky="w")
@@ -2233,6 +2572,21 @@ class App:
                 messagebox.showerror("Ayarlar", f"Ayarlar kaydedilemedi:\n{exc}")
             return False
 
+    def restart_app(self):
+        """Ayarları kaydedip uygulamayı yeniden açar (tema değişikliği için)."""
+        if not self.save_settings(silent=True):
+            return
+        try:
+            if getattr(sys, "frozen", False):
+                cmd = [sys.executable] + sys.argv[1:]
+            else:
+                cmd = [sys.executable, os.path.abspath(sys.argv[0])] + sys.argv[1:]
+            subprocess.Popen(cmd)
+        except Exception as exc:
+            messagebox.showerror("Yeniden başlat", f"Uygulama yeniden açılamadı:\n{exc}")
+            return
+        self.close()
+
     def save_settings_clicked(self):
         if self.save_settings():
             messagebox.showinfo("Ayarlar", "Ayarlar kaydedildi ✔")
@@ -2247,7 +2601,7 @@ class App:
         frame = mk_card(p, 12, 12, accent=ACCENT)
         frame.pack(fill="both", expand=True, pady=(14, 0))
         self.log_text = tk.Text(
-            frame, bg=INPUT, fg="#C8D0E0", insertbackground="white",
+            frame, bg=INPUT, fg=LOGFG, insertbackground=TEXT,
             relief="flat", wrap="word", font=("Consolas", 10),
             state="disabled", highlightthickness=0
         )
@@ -2338,6 +2692,8 @@ class App:
                 f"Sürüm: {self.tess_version}\nOCR dili: {self.ocr_lang}")
 
     def start_engines(self, keys):
+        if not self.require_update():
+            return
         if not self.ensure_tesseract():
             return
         started = False
@@ -2364,6 +2720,8 @@ class App:
             self.start_engines(list(self.engines))
 
     def test_reply(self):
+        if not self.require_update():
+            return
         if not messagebox.askokcancel(
             "Yanıt testi",
             "Tamam'a basınca pencere küçülür ve 4 saniye sonra mesaj kutusuna "
@@ -2392,6 +2750,8 @@ class App:
 
     # --------------------------- karakter analizi ------------------------
     def manual_analysis(self):
+        if not self.require_update():
+            return
         name = self.manual_var.get().strip()
         if not name:
             messagebox.showinfo("Manuel analiz", "Önce analiz edilecek karakter adını yaz.")
@@ -2399,6 +2759,8 @@ class App:
         self.start_analysis(name, None, "manuel")
 
     def analyze_screen_now(self):
+        if not self.require_update():
+            return
         if not self.ensure_tesseract():
             return
         if not messagebox.askokcancel(
@@ -2454,6 +2816,7 @@ class App:
         self.res_detail.configure(text="\n".join(r["lines"]))
         self.home_last_var.set(f"{r['headline']}" + (f"  —  {r['name']}" if r["name"] else ""))
         self.home_last_label.configure(fg=color)
+        self.gelen_last_label.configure(fg=color)
         self.log(f"Analiz sonucu: {r['headline']}" + (f" ({r['name']})" if r["name"] else ""))
         self.show_popup(r)
 
@@ -2477,7 +2840,7 @@ class App:
             pystray.MenuItem("Çıkış", lambda i, it: self.events.put(("tray", "quit"))),
         )
         self.tray = pystray.Icon("TuranOtoYardim", self.make_tray_image(),
-                                 f"{APP_NAME} V{APP_VERSION}", menu)
+                                 f"{APP_NAME} V{VERSION_TEXT}", menu)
         threading.Thread(target=self.tray.run, daemon=True).start()
         return True
 
@@ -2531,7 +2894,7 @@ class App:
         body = tk.Frame(win, bg=CARD, padx=24, pady=16)
         body.pack(fill="both", expand=True)
         for line in r["lines"]:
-            mk_label(body, "•  " + line, 10, False, "#D6DAE5", justify="left",
+            mk_label(body, "•  " + line, 10, False, TEXT2, justify="left",
                      wraplength=500, anchor="w").pack(anchor="w", fill="x", pady=2)
         mk_label(body, "Karar sizde: bot onay/ret tuşuna basmaz.", 9, False, MUTED
                  ).pack(anchor="w", pady=(10, 0))
@@ -2657,7 +3020,7 @@ class App:
                 self.update_status_var.set(f"Yeni sürüm var: V{info['version']}")
                 self.log(f"Yeni sürüm bulundu: V{info['version']}")
             else:
-                self.update_status_var.set(f"Uygulama güncel ✔  (V{APP_VERSION})")
+                self.update_status_var.set(f"Uygulama güncel ✔  (V{VERSION_TEXT})")
             self.refresh_update_banner()
         elif kind == "update_err":
             self.update_status_var.set(f"Kontrol edilemedi: {ev[1]}")
@@ -2748,6 +3111,9 @@ class Splash:
 
 
 if __name__ == "__main__":
+    _boot = Config()
+    _boot.load()
+    apply_theme(_boot.theme)  # temayı arayüz kurulmadan önce uygula
     tk_root = tk.Tk()
     tk_root.withdraw()  # açılış bitene kadar ana pencere gizli kalsın
     splash = Splash(tk_root)
