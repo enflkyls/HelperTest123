@@ -1,5 +1,4 @@
-pyautogui
-pillow
-pytesseract
-keyboard
+# Optional Windows tray and global hotkey support.
+Pillow
 pystray
+keyboard

@@ -1,0 +1,49 @@
+{
+  "guild_id": "",
+  "ticket_category_id": "",
+  "required_role_id": "",
+  "booster_role_id": "",
+  "notification_channel_id": "",
+  "character_channel_id": "",
+  "bridge_host": "127.0.0.1",
+  "bridge_port": 8765,
+  "bridge_token": "",
+  "features": {
+    "ticket_automation": false,
+    "buyrun_message": false,
+    "character_rule_check": false,
+    "turkish_character_check": false,
+    "famous_person_check": false,
+    "booster_check": false
+  },
+  "buyrun": {
+    "enabled": false,
+    "message": "Merhaba, buyurun. Size nasıl yardımcı olabiliriz?",
+    "cooldown_seconds": 3,
+    "excluded_user_ids": []
+  },
+  "famous_person": {
+    "follower_threshold": 100000,
+    "instagram_business_account_id": "",
+    "instagram_access_token": "",
+    "instagram_api_version": "",
+    "request_timeout_seconds": 4
+  },
+  "character_rules": {
+    "require_two_name_parts": true,
+    "disallow_digits": true,
+    "banned_words": [
+      "admin",
+      "owner",
+      "god",
+      "killer",
+      "zeus",
+      "hitler",
+      "ninja",
+      "dragon",
+      "noob",
+      "bot",
+      "test"
+    ]
+  }
+}

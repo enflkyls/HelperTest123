@@ -3,3 +3,6 @@ dist/
 __pycache__/
 *.spec
 settings.json
+config.json
+*.sqlite3
+*.log
