@@ -32,24 +32,68 @@ async function memberRoles(guildId: string, userId: string): Promise<string[] | 
         : null;
 }
 
+function messageMentionsRole(message: Message, roleId: string): boolean {
+    if (message.mentionRoles.includes(roleId)) return true;
+    const mention = `<@&${roleId}>`;
+    const parts = [message.content ?? ""];
+    for (const embed of message.embeds ?? []) {
+        parts.push(embed.author?.name ?? "");
+        parts.push(embed.rawTitle ?? "", embed.rawDescription ?? "");
+        parts.push(embed.footer?.text ?? "");
+        for (const field of embed.fields ?? []) {
+            parts.push(field.rawName ?? "", field.rawValue ?? "");
+        }
+    }
+    return parts.some(part => part.includes(mention));
+}
+
 async function inspectHistory(channelId: string, guildId: string, config: BridgeConfig) {
     const response = await RestAPI.get({
         url: `/channels/${channelId}/messages?limit=100`
     });
     const messages = response.body as Message[] | undefined;
-    if (!Array.isArray(messages) || messages.length >= 100) {
-        return { history_complete: false, staff_replied: null, requester_id: null };
+    if (!Array.isArray(messages)) {
+        return {
+            history_complete: false,
+            role_mentioned: false,
+            staff_replied: null,
+            requester_id: null
+        };
+    }
+
+    const roleMentioned = messages.some(message =>
+        messageMentionsRole(message, config.required_role_id)
+    );
+    if (messages.length >= 100) {
+        return {
+            history_complete: false,
+            role_mentioned: roleMentioned,
+            staff_replied: null,
+            requester_id: null
+        };
     }
 
     const authors = [...new Set(messages.map(message => message.author?.id).filter(validId))];
     if (authors.length > 25) {
-        return { history_complete: false, staff_replied: null, requester_id: null };
+        return {
+            history_complete: false,
+            role_mentioned: roleMentioned,
+            staff_replied: null,
+            requester_id: null
+        };
     }
 
     const rolesByAuthor = new Map<string, string[]>();
     for (const authorId of authors) {
         const roles = await memberRoles(guildId, authorId);
-        if (!roles) return { history_complete: false, staff_replied: null, requester_id: null };
+        if (!roles) {
+            return {
+                history_complete: false,
+                role_mentioned: roleMentioned,
+                staff_replied: null,
+                requester_id: null
+            };
+        }
         rolesByAuthor.set(authorId, roles);
     }
 
@@ -57,19 +101,32 @@ async function inspectHistory(channelId: string, guildId: string, config: Bridge
         rolesByAuthor.get(authorId)?.includes(config.required_role_id)
     );
     const ordered = [...messages].sort((left, right) =>
-        BigInt(left.id) < BigInt(right.id) ? -1 : 1
+        BigInt(left.id) < BigInt(right.id) ? -1 : BigInt(left.id) > BigInt(right.id) ? 1 : 0
     );
     const requesterId = ordered
-        .map(message => message.author?.id)
-        .find((authorId): authorId is string =>
-            validId(authorId) && !rolesByAuthor.get(authorId)?.includes(config.required_role_id)
-        ) ?? null;
+        .find(message => {
+            const authorId = message.author?.id;
+            return message.author?.bot !== true
+                && validId(authorId)
+                && !rolesByAuthor.get(authorId)?.includes(config.required_role_id);
+        })
+        ?.author?.id ?? null;
 
     return {
         history_complete: true,
+        role_mentioned: roleMentioned,
         staff_replied: staffReplied,
         requester_id: requesterId
     };
+}
+
+function completeTicket(channelId: string): void {
+    completedChannels.add(channelId);
+    pendingChannels.delete(channelId);
+    if (completedChannels.size > 500) {
+        const oldest = completedChannels.values().next().value;
+        if (oldest) completedChannels.delete(oldest);
+    }
 }
 
 async function dispatchActions(
@@ -108,10 +165,10 @@ async function dispatchActions(
                 try {
                     await acknowledgeAction(port, token, action.action_id, false, "client_send_failed");
                 } catch {
-                    logBridgeIssue("Could not acknowledge a failed message action.");
+                    logBridgeIssue("Başarısız mesaj gönderimi yerel uygulamaya bildirilemedi.");
                 }
             }
-            logBridgeIssue("A client message action failed.");
+            logBridgeIssue("Discord istemcisinden mesaj gönderilemedi.");
         }
     }
 }
@@ -137,6 +194,12 @@ async function runTicket(channelId: string, guildId: string, ownerId?: string | 
         }
 
         const history = await inspectHistory(channelId, guildId, config);
+        if (history.staff_replied === true) {
+            completeTicket(channelId);
+            return;
+        }
+        if (!history.role_mentioned) return;
+
         const requesterId = ownerId && validId(ownerId) ? ownerId : history.requester_id;
         const actions = await postEvent(port, token, {
             type: "ticket_open",
@@ -144,17 +207,13 @@ async function runTicket(channelId: string, guildId: string, ownerId?: string | 
             channel_id: channelId,
             category_id: pendingChannels.get(channelId),
             requester_id: requesterId,
+            role_mentioned: history.role_mentioned,
             history_complete: history.history_complete,
             staff_replied: history.staff_replied
         });
         await dispatchActions(actions, config, port, token, channelId);
-        if (history.history_complete && (requesterId || history.staff_replied === true)) {
-            completedChannels.add(channelId);
-            pendingChannels.delete(channelId);
-            if (completedChannels.size > 500) {
-                const oldest = completedChannels.values().next().value;
-                if (oldest) completedChannels.delete(oldest);
-            }
+        if (history.history_complete && requesterId) {
+            completeTicket(channelId);
         }
     } finally {
         inFlightChannels.delete(channelId);
@@ -164,7 +223,7 @@ async function runTicket(channelId: string, guildId: string, ownerId?: string | 
             if (!completedChannels.has(channelId)) {
                 setTimeout(() => {
                     void runTicket(channelId, retryGuild).catch(() =>
-                        logBridgeIssue("Could not retry ticket history inspection.")
+                        logBridgeIssue("Destek bileti geçmişi yeniden incelenemedi.")
                     );
                 }, 0);
             }
@@ -176,7 +235,7 @@ export function onChannelCreate(channel: ChannelLike): void {
     if (!validId(channel.id) || !validId(channel.guild_id) || !validId(channel.parent_id)) return;
     pendingChannels.set(channel.id, channel.parent_id);
     void runTicket(channel.id, channel.guild_id, channel.owner_id).catch(() =>
-        logBridgeIssue("Could not inspect a newly created channel.")
+        logBridgeIssue("Yeni kanal incelenemedi.")
     );
 }
 
@@ -189,7 +248,7 @@ export function onTicketMessage(message: MessageLike, guildId: string | null | u
         return;
     }
     void runTicket(message.channel_id, guildId).catch(() =>
-        logBridgeIssue("Could not process a ticket message.")
+        logBridgeIssue("Destek bileti mesajı işlenemedi.")
     );
 }
 

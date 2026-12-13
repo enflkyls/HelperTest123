@@ -26,30 +26,33 @@ class TicketManager:
             return None
 
         if created_at_ms <= self.state.session_started_at_ms:
-            self.logger.info("Existing ticket ignored at startup.")
+            self.logger.info("Uygulama açılmadan önce var olan destek bileti atlandı.")
             return None
         if self.state.ticket_status(channel_id) is not None:
-            self.logger.info("Previously processed ticket ignored.")
+            self.logger.info("Daha önce işlenen destek bileti atlandı.")
             return None
 
         if not cfg.features.ticket_automation or not cfg.features.buyrun_message or not cfg.buyrun.enabled:
-            self.logger.info("New ticket detected; automated buyrun is disabled.")
+            self.logger.info("Yeni destek bileti bulundu; otomatik buyrun kapalı.")
             return None
         if not cfg.required_role_id:
-            self.logger.warning("Buyrun skipped because no required role is configured.")
+            self.logger.warning("Yetkili rolü ayarlanmamış; buyrun gönderilmedi.")
+            return None
+        if not event["role_mentioned"]:
+            self.logger.info("Yetkili rolü bilet mesajında etiketlenmemiş; buyrun gönderilmedi.")
             return None
         if not event["history_complete"] or event["staff_replied"] is None:
-            self.logger.warning("Buyrun skipped because ticket history could not be verified.")
+            self.logger.warning("Destek bileti geçmişi doğrulanamadı; buyrun gönderilmedi.")
             return None
         if event["staff_replied"]:
-            self.logger.info("Buyrun skipped because a required-role member already replied.")
+            self.logger.info("Yetkili rolündeki biri yanıtlamış; buyrun gönderilmedi.")
             return None
         requester_id = event["requester_id"]
         if not requester_id:
-            self.logger.warning("Buyrun skipped because the ticket requester is unknown.")
+            self.logger.warning("Bileti açan kullanıcı belirlenemedi; buyrun gönderilmedi.")
             return None
         if requester_id in cfg.buyrun.excluded_user_ids:
-            self.logger.info("Buyrun skipped for an excluded requester.")
+            self.logger.info("İstisna listesindeki kullanıcı için buyrun gönderilmedi.")
             return None
         action_id = uuid.uuid4().hex
         with self._lock:
@@ -58,13 +61,13 @@ class TicketManager:
                 self._last_action_at is not None
                 and now - self._last_action_at < cfg.buyrun.cooldown_seconds
             ):
-                self.logger.warning("Buyrun skipped by the configured cooldown.")
+                self.logger.warning("Bekleme süresi nedeniyle buyrun gönderilmedi.")
                 return None
             if not self.state.reserve_ticket(channel_id, created_at_ms, action_id):
-                self.logger.info("Duplicate ticket event ignored.")
+                self.logger.info("Yinelenen destek bileti olayı atlandı.")
                 return None
             self._last_action_at = now
-        self.logger.info("New ticket qualified; buyrun action queued.")
+        self.logger.info("Yeni destek bileti koşulları sağladı; buyrun kuyruğa alındı.")
         return {
             "action_id": action_id,
             "type": "send_message",
@@ -75,5 +78,5 @@ class TicketManager:
     def acknowledge(self, action_id: str, success: bool) -> bool:
         updated = self.state.acknowledge_action(action_id, success)
         if updated:
-            self.logger.info("Buyrun message sent." if success else "Buyrun message failed.")
+            self.logger.info("Buyrun mesajı gönderildi." if success else "Buyrun mesajı gönderilemedi.")
         return updated

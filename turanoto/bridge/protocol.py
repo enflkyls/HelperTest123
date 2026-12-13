@@ -10,7 +10,7 @@ from ..core.validators import (
 
 def validate_event(payload: Any) -> Dict[str, Any]:
     if not isinstance(payload, dict):
-        raise ValidationError("event must be a JSON object")
+        raise ValidationError("Olay verisi bir JSON nesnesi olmalıdır.")
     event_type = payload.get("type")
     if event_type == "ticket_open":
         guild_id = require_discord_id(payload.get("guild_id"), "guild_id")
@@ -19,18 +19,22 @@ def validate_event(payload: Any) -> Dict[str, Any]:
         requester_id = payload.get("requester_id")
         if requester_id is not None:
             requester_id = require_discord_id(requester_id, "requester_id")
+        role_mentioned = payload.get("role_mentioned")
+        if not isinstance(role_mentioned, bool):
+            raise ValidationError("Yetkili rolünün etiketlenme bilgisi doğru/yanlış olmalıdır.")
         staff_replied = payload.get("staff_replied")
         if staff_replied is not None and not isinstance(staff_replied, bool):
-            raise ValidationError("staff_replied must be boolean or null")
+            raise ValidationError("staff_replied doğru/yanlış veya boş olmalıdır.")
         history_complete = payload.get("history_complete")
         if not isinstance(history_complete, bool):
-            raise ValidationError("history_complete must be boolean")
+            raise ValidationError("history_complete doğru/yanlış olmalıdır.")
         return {
             "type": event_type,
             "guild_id": guild_id,
             "channel_id": channel_id,
             "category_id": category_id,
             "requester_id": requester_id,
+            "role_mentioned": role_mentioned,
             "staff_replied": staff_replied,
             "history_complete": history_complete,
         }
@@ -45,10 +49,10 @@ def validate_event(payload: Any) -> Dict[str, Any]:
         if age is not None and (
             isinstance(age, bool) or not isinstance(age, int) or not 1 <= age <= 130
         ):
-            raise ValidationError("age must be an integer from 1 to 130 or null")
+            raise ValidationError("Yaş 1-130 arasında bir tam sayı veya boş olmalıdır.")
         booster = payload.get("is_boosting")
         if booster is not None and not isinstance(booster, bool):
-            raise ValidationError("is_boosting must be boolean or null")
+            raise ValidationError("Sunucu takviyesi bilgisi doğru/yanlış veya boş olmalıdır.")
         return {
             "type": event_type,
             "guild_id": guild_id,
@@ -60,19 +64,19 @@ def validate_event(payload: Any) -> Dict[str, Any]:
             "is_boosting": booster,
         }
 
-    raise ValidationError("unsupported event type")
+    raise ValidationError("Desteklenmeyen olay türü.")
 
 
 def validate_ack(payload: Any) -> Dict[str, Any]:
     if not isinstance(payload, dict):
-        raise ValidationError("acknowledgement must be a JSON object")
+        raise ValidationError("Onay yanıtı bir JSON nesnesi olmalıdır.")
     action_id = payload.get("action_id")
     if not isinstance(action_id, str) or not re.fullmatch(r"[a-f0-9]{32}", action_id):
-        raise ValidationError("action_id is invalid")
+        raise ValidationError("İşlem kimliği geçersiz.")
     success = payload.get("success")
     if not isinstance(success, bool):
-        raise ValidationError("success must be boolean")
+        raise ValidationError("Başarı durumu doğru/yanlış olmalıdır.")
     error = payload.get("error", "")
     if not isinstance(error, str) or len(error) > 160:
-        raise ValidationError("error must be at most 160 characters")
+        raise ValidationError("Hata açıklaması en fazla 160 karakter olmalıdır.")
     return {"action_id": action_id, "success": success}

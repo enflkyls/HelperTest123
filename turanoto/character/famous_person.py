@@ -25,7 +25,7 @@ def _json_get(url: str, timeout: float, user_agent: str) -> Dict[str, Any]:
     with urllib.request.urlopen(request, timeout=timeout) as response:
         data = json.loads(response.read().decode("utf-8"))
     if not isinstance(data, dict):
-        raise ResearchUnavailable("Search provider returned an invalid response")
+        raise ResearchUnavailable("Arama hizmetinden geçersiz yanıt alındı.")
     return data
 
 
@@ -51,7 +51,7 @@ def research_person(
         search = _json_get(search_url, config.request_timeout_seconds, "TuranOtoYardim/2.0")
         results = search.get("search", [])
         if not isinstance(results, list):
-            raise ResearchUnavailable("Wikidata returned invalid search results")
+            raise ResearchUnavailable("Wikidata geçersiz arama sonucu döndürdü.")
         exact = [
             item for item in results
             if isinstance(item, dict)
@@ -118,5 +118,5 @@ def research_person(
             "followers": followers,
         }
     except (OSError, ValueError, KeyError, TypeError, ResearchUnavailable) as exc:
-        logger.warning("Famous-person research unavailable (%s).", type(exc).__name__)
+        logger.warning("Ünlü kişi araştırması yapılamadı (%s).", type(exc).__name__)
         return {"status": "unavailable"}

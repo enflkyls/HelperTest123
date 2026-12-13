@@ -13,6 +13,8 @@ type EmbedLike = {
     description?: string;
     rawTitle?: string;
     rawDescription?: string;
+    author?: { name?: string };
+    footer?: { text?: string };
     fields?: EmbedField[];
 };
 
@@ -21,6 +23,7 @@ export type MessageLike = {
     channel_id: string;
     content?: string;
     author?: { id?: string; bot?: boolean };
+    mentionRoles?: string[];
     embeds?: EmbedLike[];
 };
 
@@ -32,8 +35,10 @@ export type ParsedApplication = {
 function messageText(message: MessageLike): string {
     const parts = [message.content ?? ""];
     for (const embed of message.embeds ?? []) {
+        parts.push(embed.author?.name ?? "");
         parts.push(embed.rawTitle ?? embed.title ?? "");
         parts.push(embed.rawDescription ?? embed.description ?? "");
+        parts.push(embed.footer?.text ?? "");
         for (const field of embed.fields ?? []) {
             parts.push(field.rawName ?? field.name ?? "", field.rawValue ?? field.value ?? "");
         }
@@ -47,7 +52,7 @@ export function parseApplicationName(message: MessageLike): ParsedApplication | 
     ).filter(Boolean);
 
     for (let index = 0; index < lines.length; index++) {
-        const label = lines[index].match(/^\W*karakter\s+ad[ıi]\s*[:\-]?\s*(.*)$/i);
+        const label = lines[index].match(/karakter\s+ad[ıi]\s*[:\-]?\s*(.*)$/i);
         if (!label) continue;
         const raw = (label[1] || lines[index + 1] || "").trim();
         const ageMatch = raw.match(/\s+(\d{1,3})$/);

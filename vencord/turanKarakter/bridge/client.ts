@@ -10,7 +10,7 @@ export async function bridgeRequest(
     body?: unknown
 ): Promise<BridgeResult> {
     const result = await Native.bridge(port, token, path, body);
-    if (!result.ok) throw new Error(`Local bridge request failed (${result.status}).`);
+    if (!result.ok) throw new Error(`Yerel bağlantı isteği başarısız oldu (${result.status}).`);
     return result;
 }
 
@@ -24,7 +24,7 @@ export async function getBridgeConfig(port: number, token: string): Promise<Brid
         || typeof value.notification_channel_id !== "string"
         || !value.features
     ) {
-        throw new Error("Local bridge returned invalid configuration.");
+        throw new Error("Yerel bağlantı geçersiz ayar bilgisi döndürdü.");
     }
     return value;
 }
@@ -32,7 +32,7 @@ export async function getBridgeConfig(port: number, token: string): Promise<Brid
 export async function postEvent(port: number, token: string, event: unknown): Promise<BridgeAction[]> {
     const result = await bridgeRequest(port, token, "/event", event);
     const actions = (result.data as { actions?: unknown })?.actions;
-    if (!Array.isArray(actions)) throw new Error("Local bridge returned invalid actions.");
+    if (!Array.isArray(actions)) throw new Error("Yerel bağlantı geçersiz işlem bilgisi döndürdü.");
     return actions.filter((action): action is BridgeAction =>
         Boolean(action)
         && typeof action === "object"

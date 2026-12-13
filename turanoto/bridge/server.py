@@ -37,7 +37,7 @@ class BridgeServer:
         if self.running:
             return
         if not self.config.bridge_token:
-            raise ValidationError("Bridge token is missing; save configuration first")
+            raise ValidationError("Gizli anahtar bulunamadı; önce ayarları kaydedin.")
 
         bridge = self
 
@@ -67,7 +67,7 @@ class BridgeServer:
                     ConnectionAbortedError,
                     socket.timeout,
                 ):
-                    bridge.logger.warning("Bridge client disconnected before response.")
+                    bridge.logger.warning("Yerel bağlantı yanıt gönderilmeden kesildi.")
 
             def _authorized(self) -> bool:
                 provided = self.headers.get("X-Turan-Token", "")
@@ -76,19 +76,19 @@ class BridgeServer:
             def _read_json(self):
                 raw_length = self.headers.get("Content-Length")
                 if raw_length is None or not raw_length.isdigit():
-                    raise ValidationError("Content-Length is required")
+                    raise ValidationError("İçerik uzunluğu başlığı gerekli.")
                 length = int(raw_length)
                 if not 0 < length <= MAX_BODY_BYTES:
-                    raise ValidationError("Request body size is invalid")
+                    raise ValidationError("İstek gövdesinin boyutu geçersiz.")
                 if self.headers.get_content_type() != "application/json":
-                    raise ValidationError("Content-Type must be application/json")
+                    raise ValidationError("İçerik türü application/json olmalıdır.")
                 raw = self.rfile.read(length)
                 if len(raw) != length:
-                    raise ValidationError("Request body was incomplete")
+                    raise ValidationError("İstek gövdesi eksik.")
                 try:
                     return json.loads(raw.decode("utf-8"))
                 except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-                    raise ValidationError("Malformed JSON") from exc
+                    raise ValidationError("Bozuk JSON biçimi.") from exc
 
             def do_GET(self):
                 if not self._authorized():
@@ -130,11 +130,11 @@ class BridgeServer:
                     self._respond(400, {"error": str(exc)})
                     return
                 except (OSError, socket.timeout):
-                    bridge.logger.warning("Bridge request timed out.")
+                    bridge.logger.warning("Yerel bağlantı isteği zaman aşımına uğradı.")
                     self._respond(408, {"error": "request_timeout"})
                     return
                 except Exception as exc:
-                    bridge.logger.error("Bridge event failed (%s).", type(exc).__name__)
+                    bridge.logger.error("Yerel bağlantı olayı başarısız (%s).", type(exc).__name__)
                     self._respond(500, {"error": "event_failed"})
                     return
                 self._respond(200, response)
@@ -152,7 +152,7 @@ class BridgeServer:
         self._server = server
         self._thread = threading.Thread(target=server.serve_forever, daemon=True)
         self._thread.start()
-        self.logger.info("Authenticated localhost bridge started.")
+        self.logger.info("Kimlik doğrulamalı yerel bağlantı başlatıldı.")
 
     def stop(self) -> None:
         server, self._server = self._server, None
@@ -163,4 +163,4 @@ class BridgeServer:
         if self._thread:
             self._thread.join(timeout=2)
         self._thread = None
-        self.logger.info("Localhost bridge stopped.")
+        self.logger.info("Yerel bağlantı durduruldu.")

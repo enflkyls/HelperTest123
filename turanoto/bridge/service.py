@@ -49,7 +49,7 @@ class BridgeService:
         if event["type"] == "ticket_open":
             action = self.ticket_manager.handle_open(event)
             if self.on_activity:
-                self.on_activity("Ticket event received.")
+                self.on_activity("Yeni destek bileti incelendi.")
             return {"actions": [action] if action else []}
 
         if event["guild_id"] != self.config.guild_id:
@@ -61,21 +61,23 @@ class BridgeService:
             return {"actions": []}
 
         if self.on_activity:
-            self.on_activity("Character application event received.")
+            self.on_activity("Karakter başvuru mesajı incelendi.")
         messages: List[str] = []
         if self.config.features.character_rule_check:
             reasons = check_name_rules(event["name"], self.config.character_rules)
             if reasons:
                 messages.append("Manuel kontrol gerekli: " + " ".join(reasons))
         if self.config.features.turkish_character_check and has_turkish_characters(event["name"]):
-            self.logger.info("Turkish characters detected in an application name.")
+            self.logger.info("Başvuru adında Türkçe harf bulundu.")
             messages.append("Türkçe karakter var, kontrol et.")
 
         if self.config.features.booster_check:
             message = booster_notification(event["is_boosting"])
             if message:
                 self.logger.info(
-                    "Booster detected." if event["is_boosting"] else "Booster status unavailable."
+                    "Kullanıcı sunucuyu takviye ediyor."
+                    if event["is_boosting"]
+                    else "Sunucu takviyesi bilgisi alınamadı."
                 )
                 messages.append(message)
 
@@ -85,20 +87,20 @@ class BridgeService:
             )
             status = result["status"]
             if status == "verified" and result["followers"] > self.config.famous_person.follower_threshold:
-                self.logger.info("Exact famous-person match exceeds the follower threshold.")
+                self.logger.info("Kesin kişi eşleşmesinin takipçi sayısı eşiği aşıyor.")
                 messages.append(
                     "Karakter adı ünlü bir kişiyle eşleşiyor. "
                     f"Instagram Graph API hesabı: @{result['account']} "
                     f"({result['followers']:,} takipçi). Manuel kontrol gerekli."
                 )
             elif status in ("ambiguous", "unavailable"):
-                self.logger.warning("Famous-person research could not be verified.")
+                self.logger.warning("Ünlü kişi araştırması doğrulanamadı.")
                 messages.append(
                     "Ünlü kişi/takipçi kontrol edilemedi; manuel kontrol gerekli."
                 )
 
         if messages and not self.config.notification_channel_id:
-            self.logger.warning("Character notification skipped; no notification channel is set.")
+            self.logger.warning("Karakter bildirimi atlandı; bildirim kanalı ayarlanmamış.")
         return {
             "actions": actions_for_notifications(self.config.notification_channel_id, messages)
         }

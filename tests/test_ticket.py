@@ -44,6 +44,7 @@ class TicketManagerTests(unittest.TestCase):
             "channel_id": snowflake_at(self.state.session_started_at_ms + 5000),
             "category_id": CATEGORY_ID,
             "requester_id": REQUESTER_ID,
+            "role_mentioned": True,
             "history_complete": True,
             "staff_replied": False,
         }
@@ -66,6 +67,9 @@ class TicketManagerTests(unittest.TestCase):
 
     def test_required_role_reply_prevents_buyrun(self):
         self.assertIsNone(self.manager.handle_open(self.event(staff_replied=True)))
+
+    def test_role_must_be_mentioned_in_ticket_messages(self):
+        self.assertIsNone(self.manager.handle_open(self.event(role_mentioned=False)))
 
     def test_incomplete_history_prevents_buyrun(self):
         self.assertIsNone(

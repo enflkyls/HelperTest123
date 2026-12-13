@@ -26,7 +26,7 @@ async function dispatchNotifications(
                 { allowedMentions: { parse: [], replied_user: false } }
             );
         } catch {
-            logBridgeIssue("A character notification failed to send.");
+            logBridgeIssue("Karakter bildirimi gönderilemedi.");
         }
     }
 }
@@ -43,12 +43,11 @@ export async function handleCharacterMessage(
         || message.author.id === UserStore.getCurrentUser()?.id
         || seenMessages.has(message.id)
     ) return;
-    const config = await getBridgeConfig(port, token);
-    if (!isCharacterApplicationChannel(config, guildId, message.channel_id)) return;
     const application = parseApplicationName(message);
     if (!application) return;
 
-    seenMessages.add(message.id);
+    const config = await getBridgeConfig(port, token);
+    if (!isCharacterApplicationChannel(config, guildId, message.channel_id)) return;
     const isBoosting = config.features.booster_check
         ? getBoosterStatus(config, guildId, message.author.id)
         : null;
@@ -62,6 +61,7 @@ export async function handleCharacterMessage(
         age: application.age,
         is_boosting: isBoosting
     });
+    seenMessages.add(message.id);
     await dispatchNotifications(actions, config);
 }
 

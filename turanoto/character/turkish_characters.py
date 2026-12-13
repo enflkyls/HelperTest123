@@ -1,7 +1,7 @@
 import re
 
 
-TURKISH_CHARACTERS = re.compile(r"[çğıİöşü]")
+TURKISH_CHARACTERS = re.compile(r"[çğıİöşüÇĞIİÖŞÜ]")
 
 
 def has_turkish_characters(name: str) -> bool:

@@ -11,13 +11,13 @@ let pingTimer: ReturnType<typeof setInterval> | undefined;
 function pingBridge(): void {
     const { port, token } = settings.store;
     void bridgeRequest(port, token, "/ping").catch(() =>
-        logBridgeIssue("Python bridge is unavailable; the next heartbeat will retry.")
+        logBridgeIssue("Python uygulamasına bağlanılamadı; bağlantı yeniden denenecek.")
     );
 }
 
 export default definePlugin({
     name: "TuranKarakterKontrol",
-    description: "Reports configured Discord events to the local Turan Oto Yardim application.",
+    description: "Yapılandırılmış Discord olaylarını yerel Turan Oto Yardım uygulamasına iletir.",
     authors: [{ name: "Emirhan", id: 0n }],
     settings,
 
@@ -54,7 +54,7 @@ export default definePlugin({
             if (guildId) {
                 const { port, token } = settings.store;
                 void handleCharacterMessage(message, guildId, port, token).catch(() =>
-                    logBridgeIssue("Could not process a character application message.")
+                    logBridgeIssue("Karakter başvuru mesajı incelenemedi.")
                 );
             }
         }

@@ -1,127 +1,149 @@
-# Turan Oto Yardim
+# Turan Oto Yardım
 
-A Windows desktop application and Vencord userplugin communicate with the
-Discord client over `127.0.0.1`. Python validates events, manages configuration
-and persistent state, and performs optional research. Vencord performs client
-message actions through its existing Discord helper.
+Bu proje, Windows'ta çalışan Python uygulaması ile Vencord eklentisini
+`127.0.0.1` üzerinden konuşturur. Python kuralları uygular ve kalıcı kayıt
+tutar; Discord mesajlarını yalnızca Vencord istemcisi gönderir.
 
-## Safety and behavior
+## Önemli çalışma kuralları
 
-- Every automated feature is disabled by default.
-- A buyrun message is eligible only when ticket automation and buyrun are
-  enabled, the server and category match, the channel was created after the
-  Python application started, the requester is not excluded, and channel
-  history and staff roles were completely checked.
-- No buyrun is sent if a member with the configured staff role already replied.
-- Incomplete history or unavailable member-role data causes a fail-closed skip.
-- Ticket actions are stored in SQLite. Failed actions are not automatically
-  retried, preventing duplicate messages after an uncertain delivery.
-- Character approval, rejection, and other administrative decisions are never
-  automated. Character and Booster results are informational only.
-- OCR clicking/typing and Discord account-token access have been removed.
-- The bridge binds only to `127.0.0.1`; its token is never logged.
+- Karakter başvurusu otomatik onaylanmaz veya reddedilmez. Uygulama yalnızca
+  inceleme sonuçlarını yetkiliye bildirir.
+- Destek bileti yanıtı sadece aşağıdaki koşulların tümü sağlanırsa gönderilir:
+  aynı sunucu ve kategori, uygulama açıldıktan sonra oluşturulmuş kanal,
+  bilet açılış mesajında ayarlı yetkili rolünün etiketlenmesi, yetkili rolüne
+  sahip birinin henüz mesaj yazmamış olması, bilinen ve istisna listesinde
+  olmayan bir bilet sahibi, eksiksiz mesaj geçmişi ve açık özellik anahtarları.
+- Yetkili rolü etiketi hem Discord'un rol-etiketleme bilgisinden hem de mesaj
+  içeriği/gömülü mesajlardaki `<@&ROL_ID>` biçiminden aranır.
+- Başlangıçta zaten var olan biletler eski sayılır; onlara otomatik yanıt
+  gönderilmez. Her kanal için yanıt durumu SQLite dosyasında saklanır.
+- Mesaj geçmişi veya kullanıcı/rol bilgisi tam doğrulanamazsa uygulama
+  gönderim yapmaz. Başarısız gönderimler kendiliğinden tekrarlanmaz.
+- Bağlantı yalnızca `127.0.0.1` adresinde dinler. Gizli anahtar kayda yazılmaz.
 
-## Installation
+## Bildirim kanalı ID'si ne işe yarar?
 
-### Python desktop application
+`Bildirim kanalı ID`, karakter adı kontrolleri, Türkçe harf uyarısı, sunucu
+takviyesi ve ünlü kişi araştırması sonuçlarının gönderileceği **metin kanalının
+ID'sidir**. Bir rol ID'si veya sunucu ID'si değildir. Discord'da Geliştirici
+Modu'nu açın, hedef metin kanalına sağ tıklayın ve **Kanal Kimliğini Kopyala**
+seçeneğini kullanın. Örneğin yetkililerin gördüğü özel bir `#karakter-kontrol`
+kanalının ID'sini buraya yapıştırabilirsiniz.
 
-1. Install Python 3.10+ with Tcl/Tk enabled. Optional tray and global hotkey
-   support is installed by `kur.bat` from `requirements.txt`.
-2. Run `baslat.bat` or `py TuranOtoYardim.py` from the repository directory.
-3. On first run, configuration is created at
-   `%APPDATA%\TuranOtoYardim\config.json`. A previous `settings.json` can migrate
-   the old custom reply, port, and follower threshold; automation stays disabled.
-   Copy the new bridge token from the UI and keep it secret.
-4. Run `exe-yap.bat` to build a Windows executable with PyInstaller. Tesseract
-   and OCR packages are no longer required.
+Buyrun mesajı bu bildirim kanalına gönderilmez; kuralları sağlayan yeni destek
+biletinin kendi kanalına gönderilir.
 
-The application uses only the Python standard library. Run tests with:
+## Kurulum
+
+### Python uygulaması
+
+1. Tcl/Tk içeren Python 3.10 veya üstü kurun.
+2. Proje klasöründe `baslat.bat` dosyasını çalıştırın veya
+   `py TuranOtoYardim.py` komutunu kullanın.
+3. İlk çalıştırmada ayarlar `%APPDATA%\TuranOtoYardim\config.json` konumuna
+   kaydedilir. Eski `settings.json` dosyasındaki özel yanıt, port ve takipçi
+   eşiği aktarılır; otomasyon anahtarları kapalı kalır.
+4. Vencord eklentisini kurduktan sonra uygulamadaki gizli anahtarı kopyalayıp
+   eklenti ayarına yapıştırın. Anahtarı kimseyle paylaşmayın.
+5. İsteğe bağlı olarak `exe-yap.bat` ile Windows uygulaması oluşturabilirsiniz.
+   Tesseract ve OCR kurulumu gerekmez.
+
+İsteğe bağlı sistem tepsisi ve F6/F7 kısayolları `kur.bat` ile kurulur. Python
+testleri:
 
 ```powershell
 py -m unittest discover -s tests -v
 ```
 
-### Vencord userplugin
+### Vencord eklentisi
 
-1. Copy the tracked plugin source into the Vencord repository. Replace the
-   destination with your Vencord checkout path:
-
-   ```powershell
-   New-Item -ItemType Directory -Force "C:\path\to\Vencord\src\userplugins\turanKarakter"
-   Copy-Item -Path .\vencord\turanKarakter\* `
-     -Destination "C:\path\to\Vencord\src\userplugins\turanKarakter" -Recurse -Force
-   ```
-
-   Vencord ignores `src/userplugins/`; the canonical, versioned plugin source
-   is therefore kept in this repository under `vencord/turanKarakter/`.
-2. Build the userplugin using the Vencord instructions and restart Discord.
-3. In the plugin settings, enter the Python application's bridge port and
-   token. Do not share the token or Discord account session data.
-4. In the Python window, configure the guild, ticket category, staff role,
-   Booster role, notification channel, and character application channel IDs.
-   Copy IDs with Discord Developer Mode enabled.
-
-From the Vencord repository directory:
+Vencord deposu `src/userplugins/` klasörünü Git dışında tuttuğu için eklentinin
+sürümlenen asıl kopyası bu projedeki `vencord/turanKarakter/` klasöründedir.
+Bu klasörün içeriğini Vencord deposundaki
+`src/userplugins/turanKarakter/` konumuna kopyalayın:
 
 ```powershell
-pnpm test:ts
-pnpm lint
-pnpm build --dev
+New-Item -ItemType Directory -Force "C:\VencordYolu\src\userplugins\turanKarakter"
+Copy-Item -Path .\vencord\turanKarakter\* `
+  -Destination "C:\VencordYolu\src\userplugins\turanKarakter" -Recurse -Force
 ```
 
-## Configuration
+Ardından Vencord yönergelerine göre eklentiyi derleyip Discord'u yeniden
+başlatın. Eklenti ayarlarına Python uygulamasındaki **yerel bağlantı portu**
+ve **gizli anahtarı** girin. Uygulama ve eklenti aynı anda açık olmalıdır.
 
-`config.example.json` shows the supported schema. Never commit a real token.
-Set `TURAN_CONFIG` to use a different local configuration path.
+## Uygulama ayarları
 
-- `features.ticket_automation`, `features.buyrun_message`, and `buyrun.enabled`
-  must all be true for ticket messages to be sent.
-- `features.turkish_character_check` reports names containing any of
-  `U+00E7, U+011F, U+0131, U+0130, U+00F6, U+015F, U+00FC` with
-  "Turkce karakter var, kontrol et."
-- `features.booster_check` reports "Booster, kontrol et." only when Vencord
-  verifies the configured role or premium status. Unknown status is reported
-  as unknown and is never treated as a Booster.
-- `features.famous_person_check` requires a single exact Wikidata person match
-  and the official Instagram Graph API follower count. Without API credentials,
-  no verified follower count is claimed and manual review is requested.
-- `features.character_rule_check` keeps the legacy name/length/digit/banned-word
-  checks as informational notices only; it never creates an approval decision.
+Discord'da Geliştirici Modu'nu açarak gerekli ID'leri kopyalayın:
 
-Famous-person research requires Meta-approved Instagram Graph API access, a
-Business/Creator account, and a valid API version. Credentials stay in the local
-config and are not logged. Meta access and usage terms apply. Ambiguous
-same-name Wikidata results are not guessed.
+- **Sunucu ID:** hedef Discord sunucusunun ID'si.
+- **Destek bileti kategori ID:** otomatik yanıt verilecek yeni kanalların
+  altında açıldığı kategori.
+- **Yetkili rol ID:** yeni biletin açılış mesajında etiketlenmesi gereken rol.
+  Aynı role sahip biri bilet kanalına daha önce yazdıysa buyrun gönderilmez.
+- **Bildirim kanalı ID:** karakter ve kullanıcı kontrolü bildirimlerinin
+  gideceği metin kanalı (ticket yanıtının gideceği yer değildir).
+- **Karakter başvuru kanalı ID:** normal mesajlarda ve Discord gömülü
+  mesajlarında `Karakter Adı` aranacak kanal.
+- **Sunucu takviyesi rol ID:** sunucuda takviye yapanları belirtmek için
+  kullanılıyorsa ilgili rolün ID'si. Boş bırakılırsa istemcinin takviye bilgisi
+  kullanılır.
 
-## Bridge API
+### Buyrun mesajını etkinleştirme
 
-- `GET /ping`, `GET /config`
-- `POST /event` (`ticket_open` or `character_application`)
-- `POST /ack` (ticket message delivery result)
-- Authentication header: `X-Turan-Token`
-- JSON requests are limited to 64 KiB and validated; requests have a timeout
-  and only allowlisted routes are accepted.
+Yapılandırma sayfasındaki şu **üç** seçeneğin tümünü açıp **Ayarları kaydet**
+düğmesine basın:
 
-Vencord sends a Discord message only for an action returned by Python. No ticket
-action is created if history verification is incomplete.
+1. Destek bileti takibi
+2. Buyrun otomatik yanıtı
+3. Destek bileti açılışında özel buyrun kuralı
 
-## Troubleshooting
+Ayrıca Sunucu, Kategori ve Yetkili rolü ID'lerini girip özel buyrun metnini
+ayarlayın. Eklenti bundan sonra yeni kanal oluşturulmasını izler. Kanal doğru
+kategorideyse, ilk mesajlarında yetkili rolü etiketlenmişse ve yetkili henüz
+yazmamışsa bir kez yanıt verir. Yetkili rolü etiketi yoksa yeni mesajları
+izlemeye devam eder. Başlangıçtan önce açılmış kanallara yanıt göndermez.
 
-- **Port is busy:** change the port or close the process using it, then restart
-  Python.
-- **Vencord returns 401:** verify the port and token match on both sides.
-  Tokens and Discord IDs are not logged.
-- **Buyrun was skipped:** check feature switches, guild/category/role IDs,
-  channel creation time, exclusions, and history verification. Incomplete
-  history intentionally prevents sending.
-- **No Booster/character result:** verify guild/channel IDs and that member
-  information is available to the client.
-- **No follower result:** check Graph API permissions, API version, and
-  Business account ID. Search errors are never interpreted as over 100,000.
-- Python logs are stored at `%APPDATA%\TuranOtoYardim\turanoto.log`; they do
-  not contain tokens or ticket/character IDs.
+### Karakter adı incelemesi
 
-## Modules
+1. **Karakter başvuru kanalı ID** alanına başvuru mesajlarının geldiği kanalı,
+   **Bildirim kanalı ID** alanına da yetkili uyarılarının gideceği kanalı girin.
+2. Vencord, ayarlanan başvuru kanalındaki normal mesajları ve Discord gömülü
+   mesajlarının başlık/açıklama/alan metinlerini tarar. `Karakter Adı` etiketi
+   bulunduğunda yanındaki adı veya sonraki satırdaki değeri okur.
+3. **Ad biçimi ve diğer kuralları bildir** seçeneği açıksa isim-soyisim,
+   rakam, uzunluk ve yasaklı sözcük kurallarını kontrol eder. **Türkçe karakter
+   bildirimi** açıksa `ç, ğ, ı, İ, ö, ş, ü` harflerinin küçük ve büyük
+   biçimlerini ayrıca bildirir.
+4. Sorun tespit edilirse bildirim kanalına yetkili kontrolü için mesaj gider.
+   Bunlar otomatik karar değildir. Geçerli isim için ayrıca “onay” mesajı
+   üretilmez.
 
-Python: `turanoto/bridge`, `ticket`, `character`, `booster`, `manual`, `core`,
-and `ui`. Vencord: `bridge`, `ticket`, `character`, `config`, and `utils`.
+Bu iki kontrolün çalışması için ilgili özellik anahtarlarını açın. Ünlü kişi ve
+sunucu takviyesi bildirimleri de ayrı ayrı açılabilir. Ünlü kişi/takipçi
+araştırması için Meta'nın resmi Instagram Graph API erişimi ve geçerli
+hesap bilgileri gerekir; bu bilgiler olmadan takipçi sayısı uydurulmaz.
+
+## Bağlantı ve hata ayıklama
+
+- Python uygulamasında **Bağlantı testi** sekmesine gidip **Bağlantıyı sına**
+  düğmesine basın.
+- Eklenti 401 hatası veriyorsa port ve gizli anahtarın iki tarafta aynı
+  olduğunu doğrulayın.
+- Buyrun gitmiyorsa üç anahtarın da açık olduğunu, sunucu/kategori/rol
+  ID'lerini, biletin gerçekten yeni olduğunu ve açılış mesajında doğru rolün
+  etiketlendiğini kontrol edin.
+- Yetkili mesajı, eksik mesaj geçmişi, bilinmeyen bilet sahibi veya istisna
+  listesindeki kullanıcı varsa otomatik yanıt gönderilmez.
+- Karakter uyarısı gelmiyorsa başvuru kanalının doğru ID olduğunu, mesajın
+  `Karakter Adı` etiketini içerdiğini ve ilgili kontrol anahtarlarının açık
+  olduğunu doğrulayın.
+- Uygulama kayıtları `%APPDATA%\TuranOtoYardim\turanoto.log` dosyasındadır.
+  Gizli anahtarlar, kullanıcı ID'leri ve karakter adları kayda yazılmaz.
+
+## Modüller
+
+Python tarafı `turanoto/` altında bağlantı, bilet, karakter, sunucu takviyesi,
+kalıcı kayıt ve arayüz modüllerine ayrılmıştır. Vencord eklentisi
+`vencord/turanKarakter/` altında bağlantı, bilet, karakter kontrolü, ayarlar
+ve kayıt modüllerinden oluşur.

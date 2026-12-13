@@ -18,16 +18,16 @@ def is_discord_id(value: Any, *, allow_empty: bool = False) -> bool:
 
 def require_discord_id(value: Any, field: str, *, allow_empty: bool = False) -> str:
     if not is_discord_id(value, allow_empty=allow_empty):
-        raise ValidationError(f"{field} must be a Discord snowflake ID")
+        raise ValidationError(f"{field} geçerli bir Discord ID'si olmalıdır.")
     return value
 
 
 def validate_text(value: Any, field: str, *, maximum: int = MAX_MESSAGE_LENGTH) -> str:
     if not isinstance(value, str):
-        raise ValidationError(f"{field} must be text")
+        raise ValidationError(f"{field} metin olmalıdır.")
     value = value.strip()
     if not value or len(value) > maximum:
-        raise ValidationError(f"{field} must contain 1-{maximum} characters")
+        raise ValidationError(f"{field} 1-{maximum} karakter olmalıdır.")
     return value
 
 

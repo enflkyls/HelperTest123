@@ -59,10 +59,25 @@ class BridgeTests(unittest.TestCase):
     def test_invalid_json_is_rejected(self):
         status, response = self.request("/event", raw=b"{invalid")
         self.assertEqual(status, 400)
-        self.assertEqual(response["error"], "Malformed JSON")
+        self.assertEqual(response["error"], "Bozuk JSON biçimi.")
 
     def test_invalid_event_shape_is_rejected(self):
         status, _ = self.request("/event", body={"type": "ticket_open"})
+        self.assertEqual(status, 400)
+
+    def test_ticket_event_requires_role_mention_status(self):
+        status, _ = self.request(
+            "/event",
+            body={
+                "type": "ticket_open",
+                "guild_id": "12345678901234567",
+                "channel_id": "22345678901234567",
+                "category_id": "32345678901234567",
+                "requester_id": "42345678901234567",
+                "staff_replied": False,
+                "history_complete": True,
+            },
+        )
         self.assertEqual(status, 400)
 
     def test_bridge_restarts_after_disconnect(self):
@@ -86,6 +101,7 @@ class BridgeTests(unittest.TestCase):
             "channel_id": "22345678901234567",
             "category_id": "32345678901234567",
             "requester_id": "42345678901234567",
+            "role_mentioned": True,
             "staff_replied": False,
             "history_complete": True,
         }
